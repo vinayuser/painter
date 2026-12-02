@@ -13,9 +13,9 @@
             @endif
         </div>
         <div class="timer-meta">
-            Deadline: {{ $order->packing_deadline_at?->format('M d, H:i') ?? '-' }}
+            Deadline: {{ $order->packing_deadline_at ? format_ist($order->packing_deadline_at, 'M d, H:i') : '-' }}
             @if($order->packed_at)
-                · Packed at {{ $order->packed_at->format('M d, H:i') }}
+                · Packed at {{ format_ist($order->packed_at, 'M d, H:i') }}
             @endif
         </div>
     </div>
@@ -32,9 +32,9 @@
             @endif
         </div>
         <div class="timer-meta">
-            Deadline: {{ $order->delivery_deadline_at?->format('M d, H:i') ?? '-' }}
+            Deadline: {{ $order->delivery_deadline_at ? format_ist($order->delivery_deadline_at, 'M d, H:i') : '-' }}
             @if($order->delivered_at)
-                · Delivered at {{ $order->delivered_at->format('M d, H:i') }}
+                · Delivered at {{ format_ist($order->delivered_at, 'M d, H:i') }}
             @endif
         </div>
     </div>

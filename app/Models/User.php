@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DeliveryVehicle;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,7 +16,8 @@ use Tymon\JWTAuth\Contracts\JWTSubject;
 #[Fillable([
     'name', 'business_name', 'email', 'phone', 'address', 'bio', 'avatar', 'role', 'is_active', 'is_verified',
     'password', 'experience_years', 'experience_text', 'cost_per_hour', 'aadhar_number',
-    'specialization', 'license_number', 'vehicle_number', 'fcm_token', 'fcm_topics_subscribed',
+    'specialization', 'license_number', 'vehicle_number', 'vehicle_type',
+    'fcm_token', 'fcm_topics_subscribed',
 ])]
 #[Hidden(['password', 'remember_token', 'fcm_token'])]
 class User extends Authenticatable implements JWTSubject
@@ -29,6 +31,7 @@ class User extends Authenticatable implements JWTSubject
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
+            'vehicle_type' => DeliveryVehicle::class,
             'is_active' => 'boolean',
             'is_verified' => 'boolean',
             'fcm_topics_subscribed' => 'boolean',

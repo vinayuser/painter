@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\DeliveryVehicle;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -9,6 +10,7 @@ use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class DeliveryAgentController extends Controller
@@ -27,7 +29,10 @@ class DeliveryAgentController extends Controller
 
     public function create(): View
     {
-        return view('admin.delivery-agents.form', ['agent' => new User]);
+        return view('admin.delivery-agents.form', [
+            'agent' => new User,
+            'vehicles' => DeliveryVehicle::cases(),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -45,7 +50,10 @@ class DeliveryAgentController extends Controller
             abort(404);
         }
 
-        return view('admin.delivery-agents.form', ['agent' => $delivery_agent]);
+        return view('admin.delivery-agents.form', [
+            'agent' => $delivery_agent,
+            'vehicles' => DeliveryVehicle::cases(),
+        ]);
     }
 
     public function update(Request $request, User $delivery_agent): RedirectResponse
@@ -82,10 +90,11 @@ class DeliveryAgentController extends Controller
 
         $rules = [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', \Illuminate\Validation\Rule::unique('users')->ignore($agent)],
-            'phone' => ['nullable', 'string', 'size:10', 'regex:/^[6-9]\d{9}$/', \Illuminate\Validation\Rule::unique('users')->ignore($agent)],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($agent)],
+            'phone' => ['nullable', 'string', 'size:10', 'regex:/^[6-9]\d{9}$/', Rule::unique('users')->ignore($agent)],
             'address' => ['nullable', 'string', 'max:1000'],
             'license_number' => ['nullable', 'string', 'max:50'],
+            'vehicle_type' => ['required', Rule::in(array_column(DeliveryVehicle::cases(), 'value'))],
             'vehicle_number' => ['nullable', 'string', 'max:20'],
             'password' => [$agent ? 'nullable' : 'required', 'string', 'min:8'],
             'is_active' => ['boolean'],

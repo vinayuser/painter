@@ -56,7 +56,12 @@
                             <tbody>
                                 @forelse($topProducts as $row)
                                     <tr>
-                                        <td>{{ $row->product_name }}</td>
+                                        <td>
+                                            {{ $row->product_name }}
+                                            @if($row->variant_label)
+                                                <div class="text-muted text-sm">Pack: {{ $row->variant_label }}</div>
+                                            @endif
+                                        </td>
                                         <td>{{ $row->qty }}</td>
                                         <td>₹{{ number_format($row->revenue, 2) }}</td>
                                     </tr>

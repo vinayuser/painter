@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\CategoryType;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class CategoryController extends Controller
@@ -20,7 +22,10 @@ class CategoryController extends Controller
 
     public function create(): View
     {
-        return view('admin.categories.form', ['category' => new Category]);
+        return view('admin.categories.form', [
+            'category' => new Category,
+            'types' => CategoryType::cases(),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -41,7 +46,10 @@ class CategoryController extends Controller
 
     public function edit(Category $category): View
     {
-        return view('admin.categories.form', compact('category'));
+        return view('admin.categories.form', [
+            'category' => $category,
+            'types' => CategoryType::cases(),
+        ]);
     }
 
     public function update(Request $request, Category $category): RedirectResponse
@@ -68,6 +76,7 @@ class CategoryController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255', 'unique:categories,slug,'.($category?->id ?? 'NULL')],
             'description' => ['nullable', 'string'],
+            'category_type' => ['required', Rule::in(array_column(CategoryType::cases(), 'value'))],
             'is_active' => ['boolean'],
         ]);
 

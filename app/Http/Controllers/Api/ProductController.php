@@ -38,7 +38,7 @@ class ProductController extends Controller
     public function show(int $id): JsonResponse
     {
         $product = $this->productRepository->findOrFail($id);
-        $product->load(['category', 'images', 'vendor']);
+        $product->load(['category', 'images', 'vendor', 'grade', 'variants']);
 
         if (! $product->is_active) {
             return response()->json(['message' => 'Product not found.'], 404);

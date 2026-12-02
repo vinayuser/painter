@@ -22,6 +22,17 @@
             <input type="text" name="slug" value="{{ old('slug', $category->slug) }}">
         </div>
         <div class="form-group">
+            <label>Category type (brand tier) <span class="text-danger">*</span></label>
+            <select name="category_type" class="form-control" required>
+                @foreach($types as $type)
+                    <option value="{{ $type->value }}" @selected(old('category_type', $category->category_type?->value ?? 'c') === $type->value)>
+                        {{ $type->label() }}
+                    </option>
+                @endforeach
+            </select>
+            <small class="text-muted">A = popular brands (lowest admin cut), B = mid, C = local (higher cut). Used with product grade for commission.</small>
+        </div>
+        <div class="form-group">
             <label>Description</label>
             <textarea name="description">{{ old('description', $category->description) }}</textarea>
         </div>

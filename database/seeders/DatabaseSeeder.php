@@ -25,6 +25,8 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->call(CommissionSeeder::class);
+
         $admin = User::query()->create([
             'name' => 'System Admin',
             'email' => 'admin@paintstore.com',

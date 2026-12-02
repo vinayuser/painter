@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Exceptions\DifferentVendorCartException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Cart\AddToCartRequest;
 use App\Http\Requests\Cart\UpdateCartRequest;
@@ -12,6 +11,7 @@ use App\Http\Resources\VendorSummaryResource;
 use App\Repositories\CartRepository;
 use App\Services\CartService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class CartController extends Controller
 {
@@ -28,8 +28,22 @@ class CartController extends Controller
             'data' => CartItemResource::collection($summary['items']),
             'summary' => [
                 'item_count' => $summary['item_count'],
+                'vendor_count' => (int) ($summary['vendor_count'] ?? 0),
+                'vendors' => collect($summary['vendors'] ?? [])->map(fn (array $group) => [
+                    'vendor_id' => $group['vendor_id'],
+                    'vendor' => $group['vendor'] ? new VendorSummaryResource($group['vendor']) : null,
+                    'vendor_label' => $group['vendor_label'],
+                    'item_count' => $group['item_count'],
+                    'subtotal' => (float) $group['subtotal'],
+                    'delivery_charge' => (float) $group['delivery_charge'],
+                    'grand_total' => (float) $group['grand_total'],
+                    'delivery' => $group['delivery'],
+                ])->values(),
                 'subtotal' => (float) $summary['subtotal'],
                 'total_amount' => (float) $summary['total_amount'],
+                'delivery_charge' => (float) ($summary['delivery_charge'] ?? 0),
+                'grand_total' => (float) ($summary['grand_total'] ?? $summary['total_amount']),
+                'delivery' => $summary['delivery'] ?? null,
                 'vendor' => $summary['vendor']
                     ? new VendorSummaryResource($summary['vendor'])
                     : null,
@@ -60,32 +74,26 @@ class CartController extends Controller
                 $request->integer('product_id'),
                 $request->integer('quantity'),
                 $request->boolean('replace'),
+                $request->integer('variant_id') ?: null,
             );
 
             return response()->json([
                 'message' => 'Product added to cart.',
                 'data' => new CartItemResource($item),
             ], 201);
-        } catch (DifferentVendorCartException $e) {
-            return response()->json([
-                'message' => $e->getMessage(),
-                'error' => 'different_vendor',
-                'cart_vendor' => $e->cartVendor
-                    ? new VendorSummaryResource($e->cartVendor)
-                    : null,
-                'product_vendor' => $e->productVendor
-                    ? new VendorSummaryResource($e->productVendor)
-                    : null,
-            ], 409);
         } catch (\RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
     }
 
-    public function increment(int $productId): JsonResponse
+    public function increment(Request $request, int $productId): JsonResponse
     {
         try {
-            $item = $this->cartService->increment(auth('api')->id(), $productId);
+            $item = $this->cartService->increment(
+                auth('api')->id(),
+                $productId,
+                $this->variantIdFromRequest($request),
+            );
 
             return response()->json([
                 'message' => 'Quantity increased.',
@@ -96,10 +104,14 @@ class CartController extends Controller
         }
     }
 
-    public function decrement(int $productId): JsonResponse
+    public function decrement(Request $request, int $productId): JsonResponse
     {
         try {
-            $item = $this->cartService->decrement(auth('api')->id(), $productId);
+            $item = $this->cartService->decrement(
+                auth('api')->id(),
+                $productId,
+                $this->variantIdFromRequest($request),
+            );
 
             return response()->json([
                 'message' => $item ? 'Quantity decreased.' : 'Item removed from cart.',
@@ -116,7 +128,8 @@ class CartController extends Controller
             $item = $this->cartService->updateQuantity(
                 auth('api')->id(),
                 $productId,
-                $request->integer('quantity')
+                $request->integer('quantity'),
+                $this->variantIdFromRequest($request),
             );
 
             return response()->json([
@@ -128,10 +141,30 @@ class CartController extends Controller
         }
     }
 
-    public function destroy(int $productId): JsonResponse
+    public function destroy(Request $request, int $productId): JsonResponse
     {
-        $this->cartService->removeItem(auth('api')->id(), $productId);
+        try {
+            // `{productId}` accepts cart line id (`data[].id`) or product_id.
+            $this->cartService->removeItem(
+                auth('api')->id(),
+                $productId,
+                $this->variantIdFromRequest($request),
+            );
 
-        return response()->json(['message' => 'Item removed from cart.']);
+            return response()->json(['message' => 'Item removed from cart.']);
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 404);
+        }
+    }
+
+    protected function variantIdFromRequest(Request $request): ?int
+    {
+        $variantId = $request->input('variant_id', $request->query('variant_id'));
+
+        if ($variantId === null || $variantId === '') {
+            return null;
+        }
+
+        return (int) $variantId ?: null;
     }
 }

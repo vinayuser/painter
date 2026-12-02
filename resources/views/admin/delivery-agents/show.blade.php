@@ -24,7 +24,16 @@
                 <dl class="row mb-0 text-sm">
                     <dt class="col-5">Email</dt><dd class="col-7">{{ $agent->email }}</dd>
                     <dt class="col-5">Phone</dt><dd class="col-7">{{ $agent->phone ?? '—' }}</dd>
-                    <dt class="col-5">Vehicle</dt><dd class="col-7">{{ $agent->vehicle_number ?? '—' }}</dd>
+                    <dt class="col-5">Vehicle type</dt>
+                    <dd class="col-7">
+                        @if($agent->vehicle_type)
+                            {{ $agent->vehicle_type->label() }}
+                            <div class="text-muted">₹{{ number_format($agent->vehicle_type->flatFee(), 0) }} · {{ $agent->vehicle_type->loadGuide() }}</div>
+                        @else
+                            —
+                        @endif
+                    </dd>
+                    <dt class="col-5">Vehicle no.</dt><dd class="col-7">{{ $agent->vehicle_number ?? '—' }}</dd>
                     <dt class="col-5">License</dt><dd class="col-7">{{ $agent->license_number ?? '—' }}</dd>
                 </dl>
             </div>

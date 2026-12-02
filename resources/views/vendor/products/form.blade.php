@@ -35,20 +35,30 @@
                         <select id="category_id" name="category_id" required>
                             <option value="">Select category</option>
                             @foreach($categories as $cat)
-                                <option value="{{ $cat->id }}" @selected(old('category_id', $product->category_id) == $cat->id)>{{ $cat->name }}</option>
+                                <option value="{{ $cat->id }}" @selected(old('category_id', $product->category_id) == $cat->id)>
+                                    {{ $cat->name }} ({{ $cat->category_type?->shortLabel() ?? 'No type' }})
+                                </option>
                             @endforeach
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="price">Price (₹) *</label>
-                        <input type="number" step="0.01" min="0" id="price" name="price" value="{{ old('price', $product->price) }}" required>
+                        <label for="grade_id">Grade *</label>
+                        <select id="grade_id" name="grade_id" required>
+                            <option value="">Select grade</option>
+                            @foreach($grades as $grade)
+                                <option value="{{ $grade->id }}" @selected(old('grade_id', $product->grade_id) == $grade->id)>{{ $grade->name }}</option>
+                            @endforeach
+                        </select>
                     </div>
                 </div>
+                <div class="form-group">
+                    <label>Pack variants *</label>
+                    @include('partials.product-variants')
+                </div>
+                <div class="form-group">
+                    @include('partials.product-commission-preview')
+                </div>
                 <div class="form-row">
-                    <div class="form-group">
-                        <label for="stock_quantity">Stock quantity *</label>
-                        <input type="number" min="0" id="stock_quantity" name="stock_quantity" value="{{ old('stock_quantity', $product->stock_quantity ?? 0) }}" required>
-                    </div>
                     <div class="form-group" style="display:flex;align-items:flex-end;gap:1.25rem;padding-bottom:4px;">
                         <label class="checkbox-label" style="margin:0;">
                             <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $product->is_active ?? true))>

@@ -1,20 +1,53 @@
 @php
-    $menu = [
-        ['route' => 'admin.dashboard', 'pattern' => 'admin.dashboard', 'icon' => 'fa-tachometer-alt', 'label' => 'Dashboard'],
-        ['route' => 'admin.customers.index', 'pattern' => 'admin.customers.*', 'icon' => 'fa-user-friends', 'label' => 'Customers'],
-        ['route' => 'admin.users.index', 'pattern' => 'admin.users.*', 'icon' => 'fa-users', 'label' => 'All Users'],
-        ['route' => 'admin.vendors.index', 'pattern' => 'admin.vendors.*', 'icon' => 'fa-store', 'label' => 'Vendors'],
-        ['route' => 'admin.painters.index', 'pattern' => 'admin.painters.*', 'icon' => 'fa-paint-brush', 'label' => 'Painters'],
-        ['route' => 'admin.delivery-agents.index', 'pattern' => 'admin.delivery-agents.*', 'icon' => 'fa-shipping-fast', 'label' => 'Delivery Partners'],
-        ['route' => 'admin.categories.index', 'pattern' => 'admin.categories.*', 'icon' => 'fa-tags', 'label' => 'Categories'],
-        ['route' => 'admin.products.index', 'pattern' => 'admin.products.*', 'icon' => 'fa-fill-drip', 'label' => 'Products'],
-        ['route' => 'admin.orders.index', 'pattern' => 'admin.orders.*', 'icon' => 'fa-shopping-cart', 'label' => 'Orders'],
-        ['route' => 'admin.bookings.index', 'pattern' => 'admin.bookings.*', 'icon' => 'fa-calendar-check', 'label' => 'Painter Bookings'],
-        ['route' => 'admin.addresses.index', 'pattern' => 'admin.addresses.*', 'icon' => 'fa-map-marker-alt', 'label' => 'Addresses'],
-        ['route' => 'admin.carts.index', 'pattern' => 'admin.carts.*', 'icon' => 'fa-shopping-basket', 'label' => 'Abandoned Carts'],
-        ['route' => 'admin.payments.index', 'pattern' => 'admin.payments.*', 'icon' => 'fa-credit-card', 'label' => 'Payments'],
-        ['route' => 'admin.notifications.index', 'pattern' => 'admin.notifications.*', 'icon' => 'fa-bell', 'label' => 'Notifications'],
-        ['route' => 'admin.reports.index', 'pattern' => 'admin.reports.*', 'icon' => 'fa-chart-bar', 'label' => 'Reports'],
+    $sections = [
+        [
+            'header' => null,
+            'items' => [
+                ['route' => 'admin.dashboard', 'pattern' => 'admin.dashboard', 'icon' => 'fa-tachometer-alt', 'label' => 'Dashboard'],
+            ],
+        ],
+        [
+            'header' => 'Catalog',
+            'items' => [
+                ['route' => 'admin.categories.index', 'pattern' => 'admin.categories.*', 'icon' => 'fa-tags', 'label' => 'Categories'],
+                ['route' => 'admin.grades.index', 'pattern' => 'admin.grades.*', 'icon' => 'fa-layer-group', 'label' => 'Grades'],
+                ['route' => 'admin.products.index', 'pattern' => 'admin.products.*', 'icon' => 'fa-fill-drip', 'label' => 'Products'],
+                ['route' => 'admin.commission-rates.index', 'pattern' => 'admin.commission-rates.*', 'icon' => 'fa-percent', 'label' => 'Platform fees'],
+            ],
+        ],
+        [
+            'header' => 'Delivery',
+            'items' => [
+                ['route' => 'admin.delivery-agents.index', 'pattern' => 'admin.delivery-agents.*', 'icon' => 'fa-shipping-fast', 'label' => 'Partners'],
+                ['route' => 'admin.delivery-rates.index', 'pattern' => 'admin.delivery-rates.*', 'icon' => 'fa-rupee-sign', 'label' => 'Vehicle rates'],
+            ],
+        ],
+        [
+            'header' => 'People',
+            'items' => [
+                ['route' => 'admin.customers.index', 'pattern' => 'admin.customers.*', 'icon' => 'fa-user-friends', 'label' => 'Customers'],
+                ['route' => 'admin.vendors.index', 'pattern' => 'admin.vendors.*', 'icon' => 'fa-store', 'label' => 'Vendors'],
+                ['route' => 'admin.painters.index', 'pattern' => 'admin.painters.*', 'icon' => 'fa-paint-brush', 'label' => 'Painters'],
+                ['route' => 'admin.users.index', 'pattern' => 'admin.users.*', 'icon' => 'fa-users', 'label' => 'All users'],
+            ],
+        ],
+        [
+            'header' => 'Orders & money',
+            'items' => [
+                ['route' => 'admin.orders.index', 'pattern' => 'admin.orders.*', 'icon' => 'fa-shopping-cart', 'label' => 'Orders'],
+                ['route' => 'admin.payments.index', 'pattern' => 'admin.payments.*', 'icon' => 'fa-credit-card', 'label' => 'Payments'],
+                ['route' => 'admin.bookings.index', 'pattern' => 'admin.bookings.*', 'icon' => 'fa-calendar-check', 'label' => 'Painter bookings'],
+                ['route' => 'admin.carts.index', 'pattern' => 'admin.carts.*', 'icon' => 'fa-shopping-basket', 'label' => 'Abandoned carts'],
+                ['route' => 'admin.addresses.index', 'pattern' => 'admin.addresses.*', 'icon' => 'fa-map-marker-alt', 'label' => 'Addresses'],
+            ],
+        ],
+        [
+            'header' => 'System',
+            'items' => [
+                ['route' => 'admin.notifications.index', 'pattern' => 'admin.notifications.*', 'icon' => 'fa-bell', 'label' => 'Notifications'],
+                ['route' => 'admin.reports.index', 'pattern' => 'admin.reports.*', 'icon' => 'fa-chart-bar', 'label' => 'Reports'],
+            ],
+        ],
     ];
 @endphp
 <aside class="main-sidebar sidebar-dark-primary elevation-4">
@@ -38,13 +71,18 @@
         </div>
         <nav class="mt-2">
             <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
-                @foreach($menu as $item)
-                    <li class="nav-item">
-                        <a href="{{ route($item['route']) }}" class="nav-link {{ request()->routeIs($item['pattern']) ? 'active' : '' }}">
-                            <i class="nav-icon fas {{ $item['icon'] }}"></i>
-                            <p>{{ $item['label'] }}</p>
-                        </a>
-                    </li>
+                @foreach($sections as $section)
+                    @if(!empty($section['header']))
+                        <li class="nav-header">{{ strtoupper($section['header']) }}</li>
+                    @endif
+                    @foreach($section['items'] as $item)
+                        <li class="nav-item">
+                            <a href="{{ route($item['route']) }}" class="nav-link {{ request()->routeIs($item['pattern']) ? 'active' : '' }}">
+                                <i class="nav-icon fas {{ $item['icon'] }}"></i>
+                                <p>{{ $item['label'] }}</p>
+                            </a>
+                        </li>
+                    @endforeach
                 @endforeach
             </ul>
         </nav>

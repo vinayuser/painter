@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ProductUnit;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,7 +10,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
-#[Fillable(['category_id', 'vendor_id', 'name', 'slug', 'description', 'price', 'stock_quantity', 'is_active', 'is_featured'])]
+#[Fillable([
+    'category_id', 'grade_id', 'vendor_id', 'name', 'slug', 'description', 'price',
+    'stock_quantity', 'pack_size', 'unit', 'weight_kg', 'is_active', 'is_featured',
+])]
 class Product extends Model
 {
     use SoftDeletes;
@@ -19,9 +23,22 @@ class Product extends Model
         return [
             'price' => 'decimal:2',
             'stock_quantity' => 'integer',
+            'pack_size' => 'decimal:2',
+            'unit' => ProductUnit::class,
+            'weight_kg' => 'decimal:3',
             'is_active' => 'boolean',
             'is_featured' => 'boolean',
         ];
+    }
+
+    /**
+     * e.g. "4 L", "1 Kg", "500 ml", "1 pcs".
+     */
+    public function getQuantityLabelAttribute(): string
+    {
+        $size = rtrim(rtrim((string) $this->pack_size, '0'), '.') ?: '0';
+
+        return trim($size.' '.($this->unit?->shortLabel() ?? ''));
     }
 
     protected static function booted(): void
@@ -48,6 +65,25 @@ class Product extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    public function grade(): BelongsTo
+    {
+        return $this->belongsTo(Grade::class);
+    }
+
+    public function variants(): HasMany
+    {
+        return $this->hasMany(ProductVariant::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function defaultVariant(): ?ProductVariant
+    {
+        if ($this->relationLoaded('variants')) {
+            return $this->variants->firstWhere('is_default', true) ?? $this->variants->first();
+        }
+
+        return $this->variants()->orderByDesc('is_default')->orderBy('sort_order')->first();
     }
 
     public function vendor(): BelongsTo

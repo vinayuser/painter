@@ -25,7 +25,8 @@
                         <th>Name</th>
                         <th>Email</th>
                         <th>Phone</th>
-                        <th>Vehicle</th>
+                        <th>Vehicle type</th>
+                        <th>Vehicle no.</th>
                         <th>License</th>
                         <th>Completed</th>
                         <th>Active</th>
@@ -38,6 +39,14 @@
                             <td><strong>{{ $agent->name }}</strong></td>
                             <td>{{ $agent->email }}</td>
                             <td>{{ $agent->phone ?? '—' }}</td>
+                            <td>
+                                @if($agent->vehicle_type)
+                                    <span class="badge badge-blue">{{ $agent->vehicle_type->label() }}</span>
+                                    <div class="text-muted text-sm">₹{{ number_format($agent->vehicle_type->flatFee(), 0) }} · {{ $agent->vehicle_type->rangeLabel() }}</div>
+                                @else
+                                    —
+                                @endif
+                            </td>
                             <td>{{ $agent->vehicle_number ?? '—' }}</td>
                             <td>{{ $agent->license_number ?? '—' }}</td>
                             <td><span class="badge badge-blue">{{ $agent->completed_deliveries_count }}</span></td>
@@ -59,7 +68,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="text-center text-muted py-4">No delivery partners yet.</td>
+                            <td colspan="9" class="text-center text-muted py-4">No delivery partners yet. Use <strong>Create Partner</strong> to add bike / e-rickshaw / auto / Tata Ace partners.</td>
                         </tr>
                     @endforelse
                 </tbody>

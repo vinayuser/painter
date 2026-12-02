@@ -35,7 +35,7 @@
                     <td>₹{{ number_format($order->total_amount, 2) }}</td>
                     <td><span class="badge badge-gray">{{ $order->payment_method->label() }}</span></td>
                     <td><span class="badge badge-blue">{{ $order->order_status->label() }}</span></td>
-                    <td>{{ $order->created_at->format('M d, H:i') }}</td>
+                    <td>{{ format_ist($order->created_at, 'M d, H:i') }}</td>
                     <td><a href="{{ route('delivery.orders.show', $order) }}" class="btn btn-secondary btn-sm">View</a></td>
                 </tr>
             @empty

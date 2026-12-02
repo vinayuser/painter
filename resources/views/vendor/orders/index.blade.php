@@ -35,7 +35,7 @@
                     <td><span class="badge badge-gray">{{ $order->payment_method->label() }}</span></td>
                     <td><span class="badge {{ $order->vendor_packing_status->value === 'packed' ? 'badge-green' : 'badge-yellow' }}">{{ $order->vendor_packing_status->label() }}</span></td>
                     <td><span class="badge badge-blue">{{ $order->order_status->label() }}</span></td>
-                    <td>{{ $order->created_at->format('M d, H:i') }}</td>
+                    <td>{{ format_ist($order->created_at, 'M d, H:i') }}</td>
                     <td><a href="{{ route('vendor.orders.show', $order) }}" class="btn btn-secondary btn-sm">View</a></td>
                 </tr>
             @empty

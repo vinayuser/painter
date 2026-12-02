@@ -27,17 +27,47 @@
 <div class="card" style="margin-bottom:20px;">
     <h3 style="margin-bottom:10px;">Items</h3>
     <table>
-        <thead><tr><th>Product</th><th>Qty</th><th>Price</th><th>Subtotal</th></tr></thead>
+        <thead>
+            <tr>
+                <th>Product</th>
+                <th>Qty</th>
+                <th>Price</th>
+                <th>Subtotal</th>
+                <th>Platform commission</th>
+                <th>Your earning</th>
+            </tr>
+        </thead>
         <tbody>
             @foreach($order->items as $item)
                 <tr>
-                    <td>{{ $item->product_name }}</td>
+                    <td>
+                        @include('partials.order-item-name', ['item' => $item])
+                        @if($item->grade_name)
+                            <div style="color:var(--text-muted);font-size:.85rem;">{{ $item->grade_name }}</div>
+                        @endif
+                    </td>
                     <td>{{ $item->quantity }}</td>
                     <td>₹{{ number_format($item->unit_price, 2) }}</td>
                     <td>₹{{ number_format($item->subtotal, 2) }}</td>
+                    <td>
+                        ₹{{ number_format($item->commission_amount ?? 0, 2) }}
+                        <div style="color:var(--text-muted);font-size:.85rem;">{{ number_format($item->commission_percent ?? 0, 2) }}%</div>
+                    </td>
+                    <td>₹{{ number_format($item->vendor_earning ?? 0, 2) }}</td>
                 </tr>
             @endforeach
-            <tr><td colspan="3" style="text-align:right;font-weight:600;">Total</td><td style="font-weight:600;">₹{{ number_format($order->total_amount, 2) }}</td></tr>
+            <tr>
+                <td colspan="5" style="text-align:right;font-weight:600;">Order total</td>
+                <td style="font-weight:600;">₹{{ number_format($order->total_amount, 2) }}</td>
+            </tr>
+            <tr>
+                <td colspan="5" style="text-align:right;">Platform commission</td>
+                <td>₹{{ number_format($order->items->sum('commission_amount'), 2) }}</td>
+            </tr>
+            <tr>
+                <td colspan="5" style="text-align:right;font-weight:600;">Your earnings</td>
+                <td style="font-weight:600;">₹{{ number_format($order->items->sum('vendor_earning'), 2) }}</td>
+            </tr>
         </tbody>
     </table>
 </div>

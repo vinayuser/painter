@@ -30,12 +30,22 @@
         <tbody>
             @foreach($order->items as $item)
                 <tr>
-                    <td>{{ $item->product_name }}</td>
+                    <td>@include('partials.order-item-name', ['item' => $item])</td>
                     <td>{{ $item->quantity }}</td>
                     <td>₹{{ number_format($item->subtotal, 2) }}</td>
                 </tr>
             @endforeach
             <tr><td colspan="2" style="text-align:right;">Products subtotal</td><td>₹{{ number_format($order->total_amount, 2) }}</td></tr>
+            @if($order->payload_kg !== null || $order->delivery_vehicle)
+                <tr>
+                    <td colspan="2" style="text-align:right;color:var(--text-muted);">
+                        Load
+                        @if($order->payload_kg !== null) · {{ rtrim(rtrim(number_format((float)$order->payload_kg, 2, '.', ''), '0'), '.') }} kg @endif
+                        @if($order->delivery_vehicle) · {{ $order->delivery_vehicle->label() }} @endif
+                    </td>
+                    <td></td>
+                </tr>
+            @endif
             <tr><td colspan="2" style="text-align:right;">Your delivery fee</td><td style="color:var(--success);font-weight:600;">₹{{ number_format($order->delivery_charge, 2) }}</td></tr>
             <tr><td colspan="2" style="text-align:right;font-weight:600;">Grand total</td><td style="font-weight:600;">₹{{ number_format($order->grandTotal(), 2) }}</td></tr>
         </tbody>

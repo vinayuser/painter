@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\DeliveryStatus;
+use App\Enums\DeliveryVehicle;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
@@ -14,8 +15,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
-    'order_number', 'customer_id', 'vendor_id', 'delivery_agent_id', 'total_amount',
-    'delivery_charge', 'payment_method', 'payment_status', 'order_status', 'delivery_status',
+    'order_group_id', 'sub_order_index', 'order_number', 'customer_id', 'vendor_id',
+    'delivery_agent_id', 'total_amount', 'delivery_charge', 'payload_kg', 'delivery_vehicle',
+    'payment_method', 'payment_status', 'order_status', 'delivery_status',
     'vendor_packing_status', 'packing_deadline_at', 'packed_at', 'delivery_deadline_at',
     'shipping_address', 'shipping_phone', 'notes', 'delivery_proof_path', 'delivered_at',
 ])]
@@ -26,6 +28,8 @@ class Order extends Model
         return [
             'total_amount' => 'decimal:2',
             'delivery_charge' => 'decimal:2',
+            'payload_kg' => 'decimal:3',
+            'delivery_vehicle' => DeliveryVehicle::class,
             'payment_method' => PaymentMethod::class,
             'payment_status' => PaymentStatus::class,
             'order_status' => OrderStatus::class,
@@ -36,6 +40,11 @@ class Order extends Model
             'delivery_deadline_at' => 'datetime',
             'delivered_at' => 'datetime',
         ];
+    }
+
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(OrderGroup::class, 'order_group_id');
     }
 
     public function customer(): BelongsTo

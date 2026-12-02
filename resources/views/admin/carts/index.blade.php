@@ -66,10 +66,15 @@
                             @else — @endif
                         </td>
                         <td>{{ $item->user?->phone ?? '—' }}</td>
-                        <td>{{ $item->product?->name ?? 'Product #'.$item->product_id }}</td>
+                        <td>
+                            {{ $item->product?->name ?? 'Product #'.$item->product_id }}
+                            @if($item->variant)
+                                <div class="text-muted text-sm">Pack: {{ $item->variant->label }}</div>
+                            @endif
+                        </td>
                         <td>{{ $item->quantity }}</td>
-                        <td>₹{{ number_format($item->product?->price ?? 0, 2) }}</td>
-                        <td>₹{{ number_format(($item->product?->price ?? 0) * $item->quantity, 2) }}</td>
+                        <td>₹{{ number_format($item->unitPrice(), 2) }}</td>
+                        <td>₹{{ number_format($item->unitPrice() * $item->quantity, 2) }}</td>
                         <td class="text-muted text-sm">{{ $item->updated_at->diffForHumans() }}</td>
                     </tr>
                 @empty

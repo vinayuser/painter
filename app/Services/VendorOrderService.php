@@ -24,7 +24,8 @@ class VendorOrderService
             'order_status' => OrderStatus::Packed,
         ]);
 
-        $order = $order->fresh(['items', 'customer', 'deliveryAgent', 'payment', 'vendor']);
+        $order = $order->fresh(['items', 'customer', 'deliveryAgent', 'payment', 'vendor', 'group']);
+        $order->group?->syncStatusFromChildren();
 
         $this->notifications->orderPacked($order);
 

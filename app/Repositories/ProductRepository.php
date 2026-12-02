@@ -15,7 +15,7 @@ class ProductRepository extends BaseRepository
     public function searchAndFilter(array $filters, int $perPage = 15): LengthAwarePaginator
     {
         $query = $this->model->newQuery()
-            ->with(['category', 'images', 'vendor'])
+            ->with(['category', 'images', 'vendor', 'grade', 'variants'])
             ->where('is_active', true);
 
         if (! empty($filters['search'])) {
@@ -56,7 +56,7 @@ class ProductRepository extends BaseRepository
     public function featured(int $perPage = 15): LengthAwarePaginator
     {
         return $this->model->newQuery()
-            ->with(['category', 'images', 'vendor'])
+            ->with(['category', 'images', 'vendor', 'grade', 'variants'])
             ->where('is_active', true)
             ->where('is_featured', true)
             ->latest()

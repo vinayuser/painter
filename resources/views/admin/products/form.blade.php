@@ -42,20 +42,38 @@
                             <select id="category_id" name="category_id" class="form-control" required>
                                 <option value="">Select category</option>
                                 @foreach($categories as $cat)
-                                    <option value="{{ $cat->id }}" @selected(old('category_id', $product->category_id) == $cat->id)>{{ $cat->name }}</option>
+                                    <option value="{{ $cat->id }}" @selected(old('category_id', $product->category_id) == $cat->id)>
+                                        {{ $cat->name }} ({{ $cat->category_type?->shortLabel() ?? 'No type' }})
+                                    </option>
                                 @endforeach
                             </select>
                         </div>
                         <div class="form-group">
-                            <label for="slug">Slug <small class="text-muted">(optional)</small></label>
-                            <input type="text" id="slug" name="slug" class="form-control"
-                                   value="{{ old('slug', $product->slug) }}" placeholder="auto-from-name">
+                            <label for="grade_id">Grade <span class="text-danger">*</span></label>
+                            <select id="grade_id" name="grade_id" class="form-control" required>
+                                <option value="">Select grade</option>
+                                @foreach($grades as $grade)
+                                    <option value="{{ $grade->id }}" @selected(old('grade_id', $product->grade_id) == $grade->id)>{{ $grade->name }}</option>
+                                @endforeach
+                            </select>
                         </div>
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group">
+                        <label for="slug">Slug <small class="text-muted">(optional)</small></label>
+                        <input type="text" id="slug" name="slug" class="form-control"
+                               value="{{ old('slug', $product->slug) }}" placeholder="auto-from-name">
+                    </div>
+                    <div class="form-group">
                         <label for="description">Description</label>
-                        <textarea id="description" name="description" class="form-control" rows="5"
+                        <textarea id="description" name="description" class="form-control" rows="4"
                                   placeholder="Finish, coverage, suitable surfaces…">{{ old('description', $product->description) }}</textarea>
+                    </div>
+                    <div class="mb-0">
+                        <label>Pack variants <span class="text-danger">*</span></label>
+                        @include('partials.product-variants')
+                        <div class="mt-3">
+                            @include('partials.product-commission-preview')
+                        </div>
                     </div>
                 </div>
             </div>
@@ -99,22 +117,6 @@
         </div>
 
         <div class="col-lg-4">
-            <div class="card card-outline card-success">
-                <div class="card-header"><h3 class="card-title"><i class="fas fa-tags mr-1"></i> Pricing & stock</h3></div>
-                <div class="card-body">
-                    <div class="form-group">
-                        <label for="price">Price (₹) <span class="text-danger">*</span></label>
-                        <input type="number" step="0.01" min="0" id="price" name="price" class="form-control form-control-lg"
-                               value="{{ old('price', $product->price) }}" required>
-                    </div>
-                    <div class="form-group mb-0">
-                        <label for="stock_quantity">Stock quantity <span class="text-danger">*</span></label>
-                        <input type="number" min="0" id="stock_quantity" name="stock_quantity" class="form-control"
-                               value="{{ old('stock_quantity', $product->stock_quantity ?? 0) }}" required>
-                    </div>
-                </div>
-            </div>
-
             <div class="card card-outline card-warning">
                 <div class="card-header"><h3 class="card-title"><i class="fas fa-eye mr-1"></i> Visibility</h3></div>
                 <div class="card-body">

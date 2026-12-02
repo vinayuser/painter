@@ -52,8 +52,8 @@ class ReportController extends Controller
         $topProducts = DB::table('order_items')
             ->join('orders', 'orders.id', '=', 'order_items.order_id')
             ->whereBetween('orders.created_at', [$from, $to])
-            ->select('order_items.product_name', DB::raw('SUM(order_items.quantity) as qty'), DB::raw('SUM(order_items.subtotal) as revenue'))
-            ->groupBy('order_items.product_name')
+            ->select('order_items.product_name', 'order_items.variant_label', DB::raw('SUM(order_items.quantity) as qty'), DB::raw('SUM(order_items.subtotal) as revenue'))
+            ->groupBy('order_items.product_name', 'order_items.variant_label')
             ->orderByDesc('qty')
             ->limit(10)
             ->get();

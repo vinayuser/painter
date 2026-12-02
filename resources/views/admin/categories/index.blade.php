@@ -16,6 +16,7 @@
                 <tr>
                     <th>Name</th>
                     <th>Slug</th>
+                    <th>Type</th>
                     <th>Products</th>
                     <th>Active</th>
                     <th>Actions</th>
@@ -26,6 +27,7 @@
                     <tr>
                         <td><a href="{{ route('admin.categories.show', $category) }}">{{ $category->name }}</a></td>
                         <td><code>{{ $category->slug }}</code></td>
+                        <td><span class="badge badge-gray">{{ $category->category_type?->shortLabel() ?? '—' }}</span></td>
                         <td><span class="badge badge-blue">{{ $category->products_count }}</span></td>
                         <td>{{ $category->is_active ? 'Yes' : 'No' }}</td>
                         <td class="actions">

@@ -33,11 +33,13 @@
             <table class="table table-striped table-hover table-valign-middle">
                 <thead>
                     <tr>
-                        <th style="width:72px;">Image</th>
+                        <th style="width:48px;">Image</th>
                         <th>Name</th>
                         <th>Category</th>
+                        <th>Grade</th>
                         <th>Vendor</th>
                         <th>Price</th>
+                        <th>Qty/Unit</th>
                         <th>Stock</th>
                         <th>Featured</th>
                         <th>Active</th>
@@ -59,13 +61,23 @@
                             </td>
                             <td>
                                 <a href="{{ route('admin.products.show', $product) }}" class="font-weight-bold">{{ $product->name }}</a>
+                                @if($product->variants->isNotEmpty())
+                                    <div class="text-muted text-sm">{{ $product->variants->pluck('label')->join(', ') }}</div>
+                                @endif
                                 @if($product->images->count() > 1)
                                     <div class="text-muted text-sm"><i class="fas fa-images"></i> {{ $product->images->count() }} photos</div>
                                 @endif
                             </td>
-                            <td>{{ $product->category?->name }}</td>
+                            <td>
+                                {{ $product->category?->name }}
+                                @if($product->category?->category_type)
+                                    <div class="text-muted text-sm">{{ $product->category->category_type->shortLabel() }}</div>
+                                @endif
+                            </td>
+                            <td>{{ $product->grade?->name ?? '—' }}</td>
                             <td>{{ $product->vendor?->business_name ?? $product->vendor?->name ?? 'Platform' }}</td>
                             <td>₹{{ number_format($product->price, 2) }}</td>
+                            <td><span class="badge badge-gray">{{ $product->quantity_label }}</span></td>
                             <td>{{ $product->stock_quantity }}</td>
                             <td>
                                 @if($product->is_featured)
@@ -92,7 +104,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="text-center text-muted py-4">No products found.</td>
+                            <td colspan="11" class="text-center text-muted py-4">No products found.</td>
                         </tr>
                     @endforelse
                 </tbody>

@@ -23,7 +23,9 @@
                 <th style="width:72px;">Image</th>
                 <th>Name</th>
                 <th>Category</th>
+                <th>Grade</th>
                 <th>Price</th>
+                <th>Qty/Unit</th>
                 <th>Stock</th>
                 <th>Featured</th>
                 <th>Active</th>
@@ -45,12 +47,17 @@
                     </td>
                     <td>
                         <strong>{{ $product->name }}</strong>
+                        @if($product->variants->isNotEmpty())
+                            <div style="color:var(--text-muted);font-size:12px;">{{ $product->variants->pluck('label')->join(', ') }}</div>
+                        @endif
                         @if($product->images->count() > 1)
                             <div class="text-muted" style="font-size:12px;">{{ $product->images->count() }} photos</div>
                         @endif
                     </td>
                     <td>{{ $product->category?->name }}</td>
+                    <td>{{ $product->grade?->name ?? '—' }}</td>
                     <td>₹{{ number_format($product->price, 2) }}</td>
+                    <td><span class="badge badge-gray">{{ $product->quantity_label }}</span></td>
                     <td>{{ $product->stock_quantity }}</td>
                     <td>
                         @if($product->is_featured)
@@ -69,7 +76,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="8" style="text-align:center;color:var(--text-muted);">No products yet. Add your first product!</td></tr>
+                <tr><td colspan="10" style="text-align:center;color:var(--text-muted);">No products yet. Add your first product!</td></tr>
             @endforelse
         </tbody>
     </table>

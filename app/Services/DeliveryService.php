@@ -24,7 +24,8 @@ class DeliveryService
             'order_status' => OrderStatus::Assigned,
         ]);
 
-        $order = $order->fresh(['items', 'customer', 'payment']);
+        $order = $order->fresh(['items', 'customer', 'payment', 'group']);
+        $order->group?->syncStatusFromChildren();
         $this->notifications->deliveryAccepted($order);
 
         return $order;
@@ -49,7 +50,8 @@ class DeliveryService
         }
 
         $order->update($data);
-        $order = $order->fresh(['items', 'customer', 'payment', 'vendor']);
+        $order = $order->fresh(['items', 'customer', 'payment', 'vendor', 'group']);
+        $order->group?->syncStatusFromChildren();
 
         if ($status === DeliveryStatus::OutForDelivery) {
             $this->notifications->outForDelivery($order);

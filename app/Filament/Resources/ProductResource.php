@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\ProductUnit;
 use App\Filament\Resources\ProductResource\Pages;
 use App\Models\Category;
 use App\Models\Product;
@@ -43,6 +44,17 @@ class ProductResource extends Resource
             Forms\Components\Textarea::make('description')->columnSpanFull(),
             Forms\Components\TextInput::make('price')->numeric()->required()->prefix('₹'),
             Forms\Components\TextInput::make('stock_quantity')->numeric()->required()->default(0),
+            Forms\Components\TextInput::make('pack_size')
+                ->label('Pack size')
+                ->numeric()
+                ->step(0.01)
+                ->required()
+                ->default(1)
+                ->helperText('e.g. 4 with Unit "Litre" shows as "4 L"'),
+            Forms\Components\Select::make('unit')
+                ->options(collect(ProductUnit::cases())->mapWithKeys(fn ($u) => [$u->value => $u->label()]))
+                ->required()
+                ->default('l'),
             Forms\Components\Toggle::make('is_active')->default(true),
             Forms\Components\Toggle::make('is_featured')->label('Featured product')->default(false),
             Forms\Components\Repeater::make('images')
@@ -70,7 +82,8 @@ class ProductResource extends Resource
                 Tables\Columns\TextColumn::make('name')->searchable()->sortable(),
                 Tables\Columns\TextColumn::make('category.name')->sortable(),
                 Tables\Columns\TextColumn::make('price')->money('INR')->sortable(),
-                Tables\Columns\TextColumn::make('stock_quantity')->sortable(),
+                Tables\Columns\TextColumn::make('quantity_label')->label('Qty/Unit'),
+                Tables\Columns\TextColumn::make('stock_quantity')->label('Stock')->sortable(),
                 Tables\Columns\IconColumn::make('is_featured')->boolean()->label('Featured'),
                 Tables\Columns\IconColumn::make('is_active')->boolean(),
             ])

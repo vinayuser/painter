@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\PaymentStatus;
 use App\Models\Order;
+use App\Models\OrderGroup;
 use App\Models\Payment;
 use Razorpay\Api\Api;
 
@@ -19,11 +20,71 @@ class RazorpayService
         );
     }
 
+    /**
+     * Charge products total for the whole group (delivery remains cash on delivery per sub-order).
+     */
+    public function createOrderForGroup(OrderGroup $group): array
+    {
+        $group->loadMissing('orders');
+        $amount = (float) $group->products_total;
+        $firstOrder = $group->orders->first();
+
+        if (! $firstOrder) {
+            throw new \RuntimeException('Order group has no sub-orders.');
+        }
+
+        if ($amount <= 0) {
+            throw new \RuntimeException('Nothing to pay online for this order.');
+        }
+
+        $razorpayOrder = $this->api->order->create([
+            'receipt' => $group->group_number,
+            'amount' => (int) round($amount * 100),
+            'currency' => 'INR',
+            'notes' => [
+                'order_group_id' => $group->id,
+                'customer_id' => $group->customer_id,
+            ],
+        ]);
+
+        Payment::query()->updateOrCreate(
+            ['order_group_id' => $group->id],
+            [
+                'order_id' => $firstOrder->id,
+                'customer_id' => $group->customer_id,
+                'razorpay_order_id' => $razorpayOrder['id'],
+                'amount' => $amount,
+                'currency' => 'INR',
+                'status' => PaymentStatus::Pending,
+            ]
+        );
+
+        return [
+            'razorpay_order_id' => $razorpayOrder['id'],
+            'amount' => (int) round($amount * 100),
+            'currency' => 'INR',
+            'key' => config('services.razorpay.key'),
+            'order_group_id' => $group->id,
+            'group_number' => $group->group_number,
+        ];
+    }
+
+    /**
+     * @deprecated Prefer createOrderForGroup; kept for single-order callers.
+     */
     public function createOrder(Order $order): array
     {
+        if ($order->order_group_id) {
+            $group = $order->group()->with('orders')->firstOrFail();
+
+            return $this->createOrderForGroup($group);
+        }
+
+        $amount = (float) $order->total_amount;
+
         $razorpayOrder = $this->api->order->create([
             'receipt' => $order->order_number,
-            'amount' => (int) ($order->total_amount * 100),
+            'amount' => (int) round($amount * 100),
             'currency' => 'INR',
             'notes' => [
                 'order_id' => $order->id,
@@ -36,7 +97,7 @@ class RazorpayService
             [
                 'customer_id' => $order->customer_id,
                 'razorpay_order_id' => $razorpayOrder['id'],
-                'amount' => $order->total_amount,
+                'amount' => $amount,
                 'currency' => 'INR',
                 'status' => PaymentStatus::Pending,
             ]
@@ -44,7 +105,7 @@ class RazorpayService
 
         return [
             'razorpay_order_id' => $razorpayOrder['id'],
-            'amount' => (int) ($order->total_amount * 100),
+            'amount' => (int) round($amount * 100),
             'currency' => 'INR',
             'key' => config('services.razorpay.key'),
         ];
@@ -71,11 +132,19 @@ class RazorpayService
             'paid_at' => now(),
         ]);
 
-        $payment->order->update([
-            'payment_status' => PaymentStatus::Paid,
-        ]);
+        if ($payment->order_group_id) {
+            $group = OrderGroup::query()->with('orders')->find($payment->order_group_id);
+            if ($group) {
+                $group->update(['payment_status' => PaymentStatus::Paid]);
+                foreach ($group->orders as $order) {
+                    $order->update(['payment_status' => PaymentStatus::Paid]);
+                }
+            }
+        } elseif ($payment->order) {
+            $payment->order->update(['payment_status' => PaymentStatus::Paid]);
+        }
 
-        return $payment->fresh(['order']);
+        return $payment->fresh(['order', 'orderGroup.orders.items', 'orderGroup.orders.vendor']);
     }
 
     public function isConfigured(): bool

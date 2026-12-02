@@ -15,7 +15,7 @@ class CartRepository extends BaseRepository
     public function getUserCart(int $userId): Collection
     {
         $items = $this->model->newQuery()
-            ->with(['product.images', 'product.vendor'])
+            ->with(['product.images', 'product.vendor', 'product.category', 'product.grade', 'product.variants', 'variant'])
             ->where('user_id', $userId)
             ->get();
 
@@ -32,11 +32,16 @@ class CartRepository extends BaseRepository
         return $items;
     }
 
-    public function findUserItem(int $userId, int $productId): ?CartItem
+    public function findUserItem(int $userId, int $productId, ?int $variantId = null): ?CartItem
     {
         return $this->model->newQuery()
             ->where('user_id', $userId)
             ->where('product_id', $productId)
+            ->when(
+                $variantId,
+                fn ($q) => $q->where('variant_id', $variantId),
+                fn ($q) => $q->whereNull('variant_id'),
+            )
             ->first();
     }
 

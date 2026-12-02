@@ -14,14 +14,71 @@
         <span class="badge badge-{{ $order->payment_status->value === 'paid' ? 'green' : 'yellow' }}">{{ $order->payment_status->label() }}</span>
         <span class="badge badge-{{ $order->vendor_packing_status->value === 'packed' ? 'green' : 'yellow' }}">{{ $order->vendor_packing_status->label() }}</span>
         <span class="badge badge-gray">{{ $order->delivery_status->label() }}</span>
-        <span class="text-muted text-sm ml-1">{{ $order->created_at->format('d M Y, H:i') }}</span>
+        <span class="text-muted text-sm ml-1">{{ format_ist($order->created_at, 'd M Y, H:i') }}</span>
     </div>
     <div class="btn-group">
-        <a href="{{ route('admin.orders.edit', $order) }}" class="btn btn-sm btn-primary"><i class="fas fa-edit"></i> Manage</a>
+        <a href="{{ route('admin.orders.edit', $order) }}" class="btn btn-sm btn-primary"><i class="fas fa-user-check"></i> {{ $order->delivery_agent_id ? 'Reassign driver' : 'Assign driver' }}</a>
         <a href="{{ route('admin.payments.show', $order) }}" class="btn btn-sm btn-info"><i class="fas fa-credit-card"></i> Payment</a>
+        @if($order->order_status->value !== 'cancelled' && $order->order_status->value !== 'delivered')
+            <form method="POST" action="{{ route('admin.orders.cancel', $order) }}" onsubmit="return confirm('Cancel this vendor sub-order? Other vendors in the parent order stay open.');">
+                @csrf
+                <button type="submit" class="btn btn-sm btn-warning"><i class="fas fa-ban"></i> Cancel sub-order</button>
+            </form>
+        @endif
+        @if($order->group && $order->group->order_status->value !== 'cancelled')
+            <form method="POST" action="{{ route('admin.order-groups.cancel', $order->group) }}" onsubmit="return confirm('Cancel the entire parent order and all vendor sub-orders?');">
+                @csrf
+                <button type="submit" class="btn btn-sm btn-danger"><i class="fas fa-times-circle"></i> Cancel parent</button>
+            </form>
+        @endif
         <a href="{{ route('admin.orders.index') }}" class="btn btn-sm btn-default">Back</a>
     </div>
 </div>
+
+@if($order->group)
+<div class="alert alert-light border mb-3">
+    <strong>Parent order</strong> {{ $order->group->group_number }}
+    · Status {{ $order->group->order_status->label() }}
+    · Products ₹{{ number_format($order->group->products_total, 2) }}
+    · Delivery ₹{{ number_format($order->group->delivery_total, 2) }}
+    · Grand ₹{{ number_format($order->group->grand_total, 2) }}
+    · Sub-order {{ $order->sub_order_index }} of {{ $order->group->orders->count() }}
+</div>
+@endif
+
+@if(isset($siblingOrders) && $siblingOrders->isNotEmpty())
+<div class="card mb-3">
+    <div class="card-header border-0">
+        <h3 class="card-title"><i class="fas fa-store mr-1"></i> Other vendor sub-orders</h3>
+    </div>
+    <div class="card-body p-0 table-responsive">
+        <table class="table table-sm mb-0">
+            <thead>
+                <tr>
+                    <th>Sub-order</th>
+                    <th>Vendor</th>
+                    <th>Amount</th>
+                    <th>Delivery</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($siblingOrders as $sib)
+                    <tr>
+                        <td><strong>{{ $sib->order_number }}</strong></td>
+                        <td>{{ $sib->vendor?->business_name ?? $sib->vendor?->name ?? 'Platform' }}</td>
+                        <td>₹{{ number_format($sib->total_amount, 2) }}</td>
+                        <td>₹{{ number_format($sib->delivery_charge, 2) }}</td>
+                        <td><span class="badge badge-blue">{{ $sib->order_status->label() }}</span></td>
+                        <td><a href="{{ route('admin.orders.show', $sib) }}" class="btn btn-xs btn-default">Open</a></td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</div>
+@endif
 
 <div class="row">
     <div class="col-md-6">
@@ -44,8 +101,8 @@
                     @endif
                 </span>
                 <span class="progress-description">
-                    Deadline {{ $order->packing_deadline_at?->format('d M, H:i') ?? '—' }}
-                    @if($order->packed_at) · Packed {{ $order->packed_at->format('d M, H:i') }} @endif
+                    Deadline {{ $order->packing_deadline_at ? format_ist($order->packing_deadline_at, 'd M, H:i') : '—' }}
+                    @if($order->packed_at) · Packed {{ format_ist($order->packed_at, 'd M, H:i') }} @endif
                 </span>
             </div>
         </div>
@@ -70,8 +127,8 @@
                     @endif
                 </span>
                 <span class="progress-description">
-                    Deadline {{ $order->delivery_deadline_at?->format('d M, H:i') ?? '—' }}
-                    @if($order->delivered_at) · Delivered {{ $order->delivered_at->format('d M, H:i') }} @endif
+                    Deadline {{ $order->delivery_deadline_at ? format_ist($order->delivery_deadline_at, 'd M, H:i') : '—' }}
+                    @if($order->delivered_at) · Delivered {{ format_ist($order->delivered_at, 'd M, H:i') }} @endif
                 </span>
             </div>
         </div>
@@ -91,19 +148,34 @@
                 <table class="table table-hover mb-0">
                     <thead>
                         <tr>
-                            <th style="width:50%;">Product</th>
+                            <th style="width:34%;">Product</th>
                             <th class="text-center">Qty</th>
                             <th class="text-right">Unit Price</th>
                             <th class="text-right">Subtotal</th>
+                            <th class="text-right">Commission</th>
+                            <th class="text-right">Vendor earning</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($order->items as $item)
                             <tr>
-                                <td><strong>{{ $item->product_name }}</strong></td>
+                                <td>
+                                    @include('partials.order-item-name', ['item' => $item])
+                                    @if($item->grade_name || $item->category_type)
+                                        <div class="text-muted text-sm">
+                                            {{ $item->category_type?->shortLabel() }}
+                                            @if($item->grade_name) · {{ $item->grade_name }} @endif
+                                        </div>
+                                    @endif
+                                </td>
                                 <td class="text-center">{{ $item->quantity }}</td>
                                 <td class="text-right">₹{{ number_format($item->unit_price, 2) }}</td>
                                 <td class="text-right">₹{{ number_format($item->subtotal, 2) }}</td>
+                                <td class="text-right">
+                                    ₹{{ number_format($item->commission_amount ?? 0, 2) }}
+                                    <div class="text-muted text-sm">{{ number_format($item->commission_percent ?? 0, 2) }}%</div>
+                                </td>
+                                <td class="text-right">₹{{ number_format($item->vendor_earning ?? 0, 2) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -116,7 +188,22 @@
                         <strong>₹{{ number_format($order->total_amount, 2) }}</strong>
                     </div>
                     <div class="order-total-row">
-                        <span>Delivery charge</span>
+                        <span>Platform commission</span>
+                        <strong>₹{{ number_format($order->items->sum('commission_amount'), 2) }}</strong>
+                    </div>
+                    <div class="order-total-row">
+                        <span>Vendor earnings</span>
+                        <strong>₹{{ number_format($order->items->sum('vendor_earning'), 2) }}</strong>
+                    </div>
+                    <div class="order-total-row">
+                        <span>Delivery charge
+                            @if($order->delivery_vehicle || $order->payload_kg !== null)
+                                <div class="text-muted text-sm">
+                                    @if($order->payload_kg !== null){{ rtrim(rtrim(number_format((float)$order->payload_kg, 2, '.', ''), '0'), '.') }} kg @endif
+                                    @if($order->delivery_vehicle)· {{ $order->delivery_vehicle->label() }}@endif
+                                </div>
+                            @endif
+                        </span>
                         <strong>₹{{ number_format($order->delivery_charge, 2) }}</strong>
                     </div>
                     <div class="order-total-row order-total-grand">
@@ -124,7 +211,7 @@
                         <strong>₹{{ number_format($order->grandTotal(), 2) }}</strong>
                     </div>
                     <div class="order-total-row text-muted">
-                        <span>Collect on delivery</span>
+                        <span>Collect on delivery (cash)</span>
                         <strong>₹{{ number_format($order->amountToCollect(), 2) }}</strong>
                     </div>
                 </div>
@@ -213,21 +300,21 @@
                         <span class="dot bg-primary"></span>
                         <div>
                             <strong>Created</strong>
-                            <div class="text-muted text-sm">{{ $order->created_at->format('d M Y, H:i') }}</div>
+                            <div class="text-muted text-sm">{{ format_ist($order->created_at, 'd M Y, H:i') }}</div>
                         </div>
                     </li>
                     <li class="{{ $order->packed_at ? '' : 'is-pending' }}">
                         <span class="dot {{ $order->packed_at ? 'bg-success' : 'bg-secondary' }}"></span>
                         <div>
                             <strong>Packed</strong>
-                            <div class="text-muted text-sm">{{ $order->packed_at?->format('d M Y, H:i') ?? 'Pending' }}</div>
+                            <div class="text-muted text-sm">{{ $order->packed_at ? format_ist($order->packed_at, 'd M Y, H:i') : 'Pending' }}</div>
                         </div>
                     </li>
                     <li class="{{ $order->delivered_at ? '' : 'is-pending' }}">
                         <span class="dot {{ $order->delivered_at ? 'bg-success' : 'bg-secondary' }}"></span>
                         <div>
                             <strong>Delivered</strong>
-                            <div class="text-muted text-sm">{{ $order->delivered_at?->format('d M Y, H:i') ?? 'Pending' }}</div>
+                            <div class="text-muted text-sm">{{ $order->delivered_at ? format_ist($order->delivered_at, 'd M Y, H:i') : 'Pending' }}</div>
                         </div>
                     </li>
                 </ul>

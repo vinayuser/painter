@@ -35,10 +35,27 @@
         @endif
         <div class="card">
             <div class="card-body">
-                <h4 class="text-success mb-0">₹{{ number_format($product->price, 2) }}</h4>
-                <small class="text-muted">Stock: {{ $product->stock_quantity }} units</small>
+                <h4 class="text-success mb-0">₹{{ number_format($product->price, 2) }} <span class="badge badge-gray">{{ $product->quantity_label }}</span></h4>
+                <small class="text-muted">Stock: {{ $product->stock_quantity }} packs</small>
+                @if($product->variants->count() > 1)
+                    <ul class="list-unstyled mt-2 mb-0 text-sm">
+                        @foreach($product->variants as $variant)
+                            <li>
+                                <strong>{{ $variant->label }}</strong>
+                                — ₹{{ number_format($variant->price, 2) }}
+                                · stock {{ $variant->stock_quantity }}
+                                @if($variant->is_default)<span class="badge badge-blue">Default</span>@endif
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
                 <hr>
-                <p class="mb-1"><strong>Category:</strong> <a href="{{ route('admin.categories.show', $product->category) }}">{{ $product->category->name }}</a></p>
+                <p class="mb-1"><strong>Category:</strong> <a href="{{ route('admin.categories.show', $product->category) }}">{{ $product->category->name }}</a>
+                    @if($product->category?->category_type)
+                        <span class="badge badge-gray">{{ $product->category->category_type->shortLabel() }}</span>
+                    @endif
+                </p>
+                <p class="mb-1"><strong>Grade:</strong> {{ $product->grade?->name ?? '—' }}</p>
                 <p class="mb-1"><strong>Vendor:</strong> {{ $product->vendor?->business_name ?? $product->vendor?->name ?? 'Platform' }}</p>
                 <p class="mb-1"><strong>Featured:</strong> {{ $product->is_featured ? 'Yes' : 'No' }}</p>
                 <p class="mb-0"><strong>Status:</strong> {{ $product->is_active ? 'Active' : 'Inactive' }}</p>

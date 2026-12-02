@@ -32,10 +32,10 @@
                         <th>Customer</th>
                         <th>Vendor</th>
                         <th>Amount</th>
+                        <th>Payload</th>
                         <th>Payment</th>
                         <th>Packing</th>
                         <th>Status</th>
-                        <th>Delivery</th>
                         <th>Agent</th>
                         <th>Created</th>
                         <th></th>
@@ -44,21 +44,51 @@
                 <tbody>
                     @foreach($orders as $order)
                         <tr>
-                            <td><strong>{{ $order->order_number }}</strong></td>
+                            <td>
+                                <strong>{{ $order->order_number }}</strong>
+                                @if($order->group)
+                                    <div class="text-muted text-sm">Parent {{ $order->group->group_number }}</div>
+                                @endif
+                            </td>
                             <td><a href="{{ route('admin.users.show', $order->customer) }}">{{ $order->customer->name }}</a></td>
                             <td>{{ $order->vendor?->business_name ?? $order->vendor?->name ?? 'Platform' }}</td>
-                            <td>₹{{ number_format($order->total_amount, 2) }}</td>
+                            <td>
+                                ₹{{ number_format($order->grandTotal(), 2) }}
+                                <div class="text-muted text-sm">+₹{{ number_format($order->delivery_charge, 0) }} delivery</div>
+                            </td>
+                            <td>
+                                @if($order->payload_kg !== null)
+                                    <strong>{{ rtrim(rtrim(number_format((float)$order->payload_kg, 1, '.', ''), '0'), '.') }} kg</strong>
+                                    @if($order->delivery_vehicle)
+                                        <div class="text-muted text-sm">{{ $order->delivery_vehicle->label() }}</div>
+                                    @endif
+                                @else
+                                    —
+                                @endif
+                            </td>
                             <td>
                                 <span class="badge badge-gray">{{ $order->payment_method->label() }}</span>
                                 <span class="badge {{ $order->payment_status->value === 'paid' ? 'badge-green' : 'badge-yellow' }}">{{ $order->payment_status->label() }}</span>
                             </td>
                             <td><span class="badge {{ $order->vendor_packing_status->value === 'packed' ? 'badge-green' : 'badge-yellow' }}">{{ $order->vendor_packing_status->label() }}</span></td>
                             <td><span class="badge badge-blue">{{ $order->order_status->label() }}</span></td>
-                            <td><span class="badge badge-yellow">{{ $order->delivery_status->label() }}</span></td>
-                            <td>{{ $order->deliveryAgent->name ?? '—' }}</td>
-                            <td class="text-sm">{{ $order->created_at->format('M d, H:i') }}</td>
-                            <td><a href="{{ route('admin.orders.show', $order) }}" class="btn btn-xs btn-info"><i class="fas fa-eye"></i></a>
-                                <a href="{{ route('admin.orders.edit', $order) }}" class="btn btn-xs btn-default"><i class="fas fa-edit"></i></a></td>
+                            <td>
+                                @if($order->deliveryAgent)
+                                    {{ $order->deliveryAgent->name }}
+                                    @if($order->deliveryAgent->vehicle_type)
+                                        <div class="text-muted text-sm">{{ $order->deliveryAgent->vehicle_type->label() }}</div>
+                                    @endif
+                                @else
+                                    <span class="badge badge-yellow">Unassigned</span>
+                                @endif
+                            </td>
+                            <td class="text-sm">{{ format_ist($order->created_at, 'M d, H:i') }}</td>
+                            <td class="text-nowrap">
+                                <a href="{{ route('admin.orders.show', $order) }}" class="btn btn-xs btn-info" title="View"><i class="fas fa-eye"></i></a>
+                                <a href="{{ route('admin.orders.edit', $order) }}" class="btn btn-xs btn-primary" title="Assign driver">
+                                    <i class="fas fa-user-check"></i> {{ $order->delivery_agent_id ? 'Reassign' : 'Assign' }}
+                                </a>
+                            </td>
                         </tr>
                     @endforeach
                 </tbody>

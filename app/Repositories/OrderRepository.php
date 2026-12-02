@@ -15,7 +15,7 @@ class OrderRepository extends BaseRepository
     public function forCustomer(int $customerId, int $perPage = 15): LengthAwarePaginator
     {
         return $this->model->newQuery()
-            ->with(['items.product', 'payment', 'deliveryAgent', 'vendor'])
+            ->with(['items.product.variants', 'items.variant', 'payment', 'deliveryAgent', 'vendor'])
             ->where('customer_id', $customerId)
             ->latest()
             ->paginate($perPage);
@@ -24,7 +24,7 @@ class OrderRepository extends BaseRepository
     public function forDeliveryAgent(int $agentId, int $perPage = 15, ?string $filter = null): LengthAwarePaginator
     {
         return $this->model->newQuery()
-            ->with(['items', 'customer', 'payment', 'vendor'])
+            ->with(['items.variant', 'customer', 'payment', 'vendor'])
             ->where('delivery_agent_id', $agentId)
             ->when($filter === 'pending', fn ($q) => $q->where('order_status', '!=', \App\Enums\OrderStatus::Delivered))
             ->when($filter === 'completed', fn ($q) => $q->where('order_status', \App\Enums\OrderStatus::Delivered))
@@ -35,7 +35,7 @@ class OrderRepository extends BaseRepository
     public function forVendor(int $vendorId, int $perPage = 15, ?string $filter = null): LengthAwarePaginator
     {
         return $this->model->newQuery()
-            ->with(['items', 'customer', 'deliveryAgent', 'payment'])
+            ->with(['items.variant', 'customer', 'deliveryAgent', 'payment'])
             ->where('vendor_id', $vendorId)
             ->when($filter === 'active', fn ($q) => $q->whereNotIn('order_status', [
                 \App\Enums\OrderStatus::Delivered,
@@ -49,7 +49,7 @@ class OrderRepository extends BaseRepository
     public function findWithRelations(int $id): ?Order
     {
         return $this->model->newQuery()
-            ->with(['items.product', 'payment', 'customer', 'deliveryAgent', 'vendor'])
+            ->with(['items.product.variants', 'items.variant', 'payment', 'customer', 'deliveryAgent', 'vendor'])
             ->find($id);
     }
 }

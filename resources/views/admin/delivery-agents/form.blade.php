@@ -55,10 +55,28 @@
             <div class="row">
                 <div class="col-md-6">
                     <div class="form-group">
+                        <label>Vehicle type <span class="text-danger">*</span></label>
+                        <select name="vehicle_type" class="form-control" required>
+                            <option value="">Select vehicle</option>
+                            @foreach($vehicles as $vehicle)
+                                <option value="{{ $vehicle->value }}" @selected(old('vehicle_type', $agent->vehicle_type?->value) === $vehicle->value)>
+                                    {{ $vehicle->label() }} — ₹{{ number_format($vehicle->flatFee(), 0) }} · {{ $vehicle->rangeLabel() }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <small class="form-text text-muted">
+                            Bike ≤100kg · E-rickshaw ≤300kg · Auto ≤500kg · Tata Ace ≤1200kg
+                        </small>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group">
                         <label>Vehicle Number</label>
                         <input type="text" name="vehicle_number" class="form-control" value="{{ old('vehicle_number', $agent->vehicle_number) }}" placeholder="MH 12 AB 1234">
                     </div>
                 </div>
+            </div>
+            <div class="row">
                 <div class="col-md-6">
                     <div class="form-group">
                         <label>Password {{ $agent->exists ? '(leave blank to keep)' : '(required)' }}</label>
