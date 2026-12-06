@@ -43,6 +43,8 @@ class CheckoutResource extends JsonResource
             'default_address' => $this->resource['default_address']
                 ? new CustomerAddressResource($this->resource['default_address'])
                 : null,
+            'requires_login' => (bool) ($this->resource['requires_login'] ?? false),
+            'login_message' => $this->resource['login_message'] ?? null,
         ];
     }
 }

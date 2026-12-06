@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use App\Repositories\OrderRepository;
+use App\Services\OrderService;
 use App\Services\VendorOrderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,6 +16,7 @@ class VendorController extends Controller
     public function __construct(
         protected OrderRepository $orderRepository,
         protected VendorOrderService $vendorOrderService,
+        protected OrderService $orderService,
     ) {}
 
     public function orders(Request $request): JsonResponse
@@ -56,6 +58,26 @@ class VendorController extends Controller
         return response()->json([
             'message' => 'Order marked as packed.',
             'data' => new OrderResource($order),
+        ]);
+    }
+
+    public function cancel(int $id): JsonResponse
+    {
+        $order = Order::query()->find($id);
+
+        if (! $order || $order->vendor_id !== auth('api')->id()) {
+            return response()->json(['message' => 'Order not found.'], 404);
+        }
+
+        try {
+            $order = $this->orderService->cancelSubOrder($order);
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => 'Order cancelled.',
+            'data' => new OrderResource($order->load(['items', 'customer', 'payment'])),
         ]);
     }
 }

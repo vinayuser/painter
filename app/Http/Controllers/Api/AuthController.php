@@ -11,6 +11,7 @@ use App\Http\Requests\Auth\StaffRegisterRequest;
 use App\Http\Requests\Auth\VerifyOtpRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\CartService;
 use App\Services\FcmService;
 use App\Services\TwoFactorService;
 use Illuminate\Http\JsonResponse;
@@ -29,6 +30,7 @@ class AuthController extends Controller
     public function __construct(
         private readonly TwoFactorService $twoFactor,
         private readonly FcmService $fcm,
+        private readonly CartService $cartService,
     ) {}
 
     public function register(RegisterRequest $request): JsonResponse
@@ -141,6 +143,13 @@ class AuthController extends Controller
 
         if (! empty($data['fcm_token'])) {
             $this->fcm->saveToken($user, $data['fcm_token']);
+        }
+
+        if ($role === UserRole::Customer) {
+            $guestId = $request->header('X-Guest-Id', $request->input('guest_id'));
+            if (is_string($guestId) && trim($guestId) !== '') {
+                $this->cartService->mergeGuestCartIntoUser(trim($guestId), (int) $user->id);
+            }
         }
 
         $token = $this->issueAccessToken($user->fresh());

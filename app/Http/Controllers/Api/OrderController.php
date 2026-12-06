@@ -72,17 +72,35 @@ class OrderController extends Controller
         return response()->json(['data' => new OrderGroupResource($group)]);
     }
 
-    public function initiatePayment(int $id): JsonResponse
+    public function cancel(int $id): JsonResponse
     {
-        $customerId = auth('api')->id();
-        $group = $this->orderGroupRepository->findForCustomer($id, $customerId);
+        $group = $this->resolveCustomerGroup($id);
 
         if (! $group) {
-            $sub = Order::query()->where('customer_id', $customerId)->find($id);
-            if ($sub?->order_group_id) {
-                $group = $this->orderGroupRepository->findForCustomer($sub->order_group_id, $customerId);
-            }
+            return response()->json(['message' => 'Order not found.'], 404);
         }
+
+        try {
+            $group = $this->orderService->customerCancelGroup($group);
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => 'Order cancelled successfully.',
+            'data' => new OrderGroupResource($group->load([
+                'orders.items.product.variants',
+                'orders.items.variant',
+                'orders.vendor',
+                'payment',
+                'customer',
+            ])),
+        ]);
+    }
+
+    public function initiatePayment(int $id): JsonResponse
+    {
+        $group = $this->resolveCustomerGroup($id);
 
         if (! $group) {
             return response()->json(['message' => 'Order not found.'], 404);
@@ -141,5 +159,22 @@ class OrderController extends Controller
         } catch (\Exception $e) {
             return response()->json(['message' => 'Payment verification failed.'], 422);
         }
+    }
+
+    protected function resolveCustomerGroup(int $id): ?\App\Models\OrderGroup
+    {
+        $customerId = auth('api')->id();
+        $group = $this->orderGroupRepository->findForCustomer($id, $customerId);
+
+        if ($group) {
+            return $group;
+        }
+
+        $sub = Order::query()->where('customer_id', $customerId)->find($id);
+        if ($sub?->order_group_id) {
+            return $this->orderGroupRepository->findForCustomer($sub->order_group_id, $customerId);
+        }
+
+        return null;
     }
 }

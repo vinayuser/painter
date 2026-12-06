@@ -7,7 +7,9 @@ use App\Models\Product;
 use App\Models\User;
 use App\Repositories\AddressRepository;
 use App\Repositories\CartRepository;
+use App\Support\CartOwner;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 class CartService
 {
@@ -17,7 +19,7 @@ class CartService
         protected DeliveryPricingService $deliveryPricing,
     ) {}
 
-    public function addItem(int $userId, int $productId, int $quantity, bool $replace = false, ?int $variantId = null): CartItem
+    public function addItem(CartOwner $owner, int $productId, int $quantity, bool $replace = false, ?int $variantId = null): CartItem
     {
         $product = Product::query()->with(['vendor', 'variants'])->find($productId);
 
@@ -32,7 +34,7 @@ class CartService
             throw new \RuntimeException("Insufficient stock for {$product->name} ({$variant->label}).");
         }
 
-        $existing = $this->cartRepository->findUserItem($userId, $productId, $variantId);
+        $existing = $this->cartRepository->findItem($owner, $productId, $variantId);
 
         if ($existing) {
             $existing->update(['quantity' => $existing->quantity + $quantity]);
@@ -40,22 +42,22 @@ class CartService
             return $existing->fresh(['product.images', 'product.vendor', 'variant']);
         }
 
-        // Multi-vendor cart is allowed. Optional replace=true still clears the cart first.
         if ($replace) {
-            $this->cartRepository->clearUserCart($userId);
+            $this->cartRepository->clearCart($owner);
         }
 
         return $this->cartRepository->create([
-            'user_id' => $userId,
+            'user_id' => $owner->userId,
+            'guest_id' => $owner->guestId,
             'product_id' => $productId,
             'variant_id' => $variantId,
             'quantity' => $quantity,
         ])->load(['product.images', 'product.vendor', 'variant']);
     }
 
-    public function increment(int $userId, int $productId, ?int $variantId = null): CartItem
+    public function increment(CartOwner $owner, int $productId, ?int $variantId = null): CartItem
     {
-        $item = $this->findCartLine($userId, $productId, $variantId);
+        $item = $this->findCartLine($owner, $productId, $variantId);
 
         if (! $item) {
             throw new \RuntimeException('Cart item not found.');
@@ -66,9 +68,9 @@ class CartService
         return $item->fresh(['product.images', 'product.vendor', 'variant']);
     }
 
-    public function decrement(int $userId, int $productId, ?int $variantId = null): ?CartItem
+    public function decrement(CartOwner $owner, int $productId, ?int $variantId = null): ?CartItem
     {
-        $item = $this->findCartLine($userId, $productId, $variantId);
+        $item = $this->findCartLine($owner, $productId, $variantId);
 
         if (! $item) {
             throw new \RuntimeException('Cart item not found.');
@@ -85,9 +87,9 @@ class CartService
         return $item->fresh(['product.images', 'product.vendor', 'variant']);
     }
 
-    public function updateQuantity(int $userId, int $productId, int $quantity, ?int $variantId = null): CartItem
+    public function updateQuantity(CartOwner $owner, int $productId, int $quantity, ?int $variantId = null): CartItem
     {
-        $item = $this->findCartLine($userId, $productId, $variantId);
+        $item = $this->findCartLine($owner, $productId, $variantId);
 
         if (! $item) {
             throw new \RuntimeException('Cart item not found.');
@@ -98,13 +100,9 @@ class CartService
         return $item->fresh(['product.images', 'product.vendor', 'variant']);
     }
 
-    public function removeItem(int $userId, int $id, ?int $variantId = null): void
+    public function removeItem(CartOwner $owner, int $id, ?int $variantId = null): void
     {
-        // App usually sends cart line id from GET /cart (`data[].id`). Also accept product_id.
-        $byCartItemId = CartItem::query()
-            ->where('user_id', $userId)
-            ->where('id', $id)
-            ->first();
+        $byCartItemId = $this->cartRepository->ownerQuery($owner)->where('id', $id)->first();
 
         if ($byCartItemId) {
             $byCartItemId->delete();
@@ -112,43 +110,65 @@ class CartService
             return;
         }
 
-        $query = CartItem::query()
-            ->where('user_id', $userId)
-            ->where('product_id', $id);
+        $query = $this->cartRepository->ownerQuery($owner)->where('product_id', $id);
 
         if ($variantId) {
             $query->where('variant_id', $variantId);
         }
 
-        $deleted = $query->delete();
-
-        if ($deleted === 0) {
+        if ($query->delete() === 0) {
             throw new \RuntimeException('Cart item not found.');
         }
     }
 
     /**
-     * Resolve a cart line by cart_items.id OR product_id (+ optional variant_id).
+     * Move guest cart lines into the authenticated user cart (sum quantities on conflict).
      */
-    protected function findCartLine(int $userId, int $id, ?int $variantId): ?CartItem
+    public function mergeGuestCartIntoUser(string $guestId, int $userId): void
     {
-        $byCartItemId = CartItem::query()
-            ->where('user_id', $userId)
-            ->where('id', $id)
-            ->first();
+        $guestId = trim($guestId);
+        if ($guestId === '') {
+            return;
+        }
+
+        DB::transaction(function () use ($guestId, $userId): void {
+            $guestOwner = new CartOwner(guestId: $guestId);
+            $userOwner = new CartOwner(userId: $userId);
+            $guestItems = $this->cartRepository->getCart($guestOwner);
+
+            foreach ($guestItems as $guestItem) {
+                $existing = $this->cartRepository->findItem(
+                    $userOwner,
+                    (int) $guestItem->product_id,
+                    $guestItem->variant_id ? (int) $guestItem->variant_id : null,
+                );
+
+                if ($existing) {
+                    $existing->update(['quantity' => $existing->quantity + $guestItem->quantity]);
+                    $guestItem->delete();
+                } else {
+                    $guestItem->update([
+                        'user_id' => $userId,
+                        'guest_id' => null,
+                    ]);
+                }
+            }
+        });
+    }
+
+    protected function findCartLine(CartOwner $owner, int $id, ?int $variantId): ?CartItem
+    {
+        $byCartItemId = $this->cartRepository->ownerQuery($owner)->where('id', $id)->first();
 
         if ($byCartItemId) {
             return $byCartItemId;
         }
 
         if ($variantId) {
-            return $this->cartRepository->findUserItem($userId, $id, $variantId);
+            return $this->cartRepository->findItem($owner, $id, $variantId);
         }
 
-        $lines = CartItem::query()
-            ->where('user_id', $userId)
-            ->where('product_id', $id)
-            ->get();
+        $lines = $this->cartRepository->ownerQuery($owner)->where('product_id', $id)->get();
 
         if ($lines->count() > 1) {
             throw new \RuntimeException('This product has more than one pack in the cart. Send variant_id or use cart item id.');
@@ -175,9 +195,9 @@ class CartService
         return $product->defaultVariant()?->id;
     }
 
-    public function getCheckoutSummary(int $userId): array
+    public function getCheckoutSummary(CartOwner $owner): array
     {
-        $items = $this->cartRepository->getUserCart($userId);
+        $items = $this->cartRepository->getCart($owner);
         $subtotal = 0;
         $itemCount = 0;
 
@@ -188,8 +208,12 @@ class CartService
             }
         }
 
-        $addresses = $this->addressRepository->forUser($userId);
-        $defaultAddress = $addresses->firstWhere('is_default', true);
+        $addresses = collect();
+        $defaultAddress = null;
+        if ($owner->userId !== null) {
+            $addresses = $this->addressRepository->forUser($owner->userId);
+            $defaultAddress = $addresses->firstWhere('is_default', true);
+        }
 
         $vendorGroups = [];
         $deliveryTotal = 0.0;
@@ -248,14 +272,16 @@ class CartService
                 : (count($vendorGroups) > 1 ? count($vendorGroups).' vendors' : ($items->isNotEmpty() ? 'Paint Store' : null)),
             'addresses' => $addresses,
             'default_address' => $defaultAddress,
+            'requires_login' => $owner->isGuest(),
+            'login_message' => $owner->isGuest()
+                ? 'Login or register to add an address and place the order.'
+                : null,
         ];
     }
 
     protected function vendorIdFromCart(Collection $cartItems): ?int
     {
-        $firstProduct = $cartItems->first()?->product;
-
-        return $firstProduct?->vendor_id;
+        return $cartItems->first()?->product?->vendor_id;
     }
 
     protected function vendorUserFromCart(Collection $cartItems): ?User

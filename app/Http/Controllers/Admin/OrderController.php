@@ -27,14 +27,30 @@ class OrderController extends Controller
 
     public function index(Request $request): View
     {
-        $orders = Order::query()
-            ->with(['customer', 'deliveryAgent', 'vendor', 'group'])
+        $groups = OrderGroup::query()
+            ->with([
+                'customer',
+                'orders' => fn ($q) => $q->orderBy('sub_order_index'),
+                'orders.vendor',
+                'orders.deliveryAgent',
+            ])
             ->when($request->status, fn ($q, $s) => $q->where('order_status', $s))
             ->when($request->payment_method, fn ($q, $m) => $q->where('payment_method', $m))
+            ->when($request->filled('q'), function ($q) use ($request) {
+                $term = trim((string) $request->get('q'));
+                $q->where(function ($inner) use ($term) {
+                    $inner->where('group_number', 'like', "%{$term}%")
+                        ->orWhereHas('orders', fn ($oq) => $oq->where('order_number', 'like', "%{$term}%"))
+                        ->orWhereHas('customer', function ($cq) use ($term) {
+                            $cq->where('name', 'like', "%{$term}%")
+                                ->orWhere('phone', 'like', "%{$term}%");
+                        });
+                });
+            })
             ->latest()
             ->paginate(15);
 
-        return view('admin.orders.index', compact('orders'));
+        return view('admin.orders.index', compact('groups'));
     }
 
     public function show(Order $order): View

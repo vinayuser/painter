@@ -10,7 +10,12 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // Hostinger often blocks proc_open, so composer dump-autoload --scripts may fail.
+        // Load helpers explicitly so format_ist() works without relying on Composer "files" autoload.
+        $helpers = app_path('Support/helpers.php');
+        if (is_file($helpers)) {
+            require_once $helpers;
+        }
     }
 
     public function boot(): void

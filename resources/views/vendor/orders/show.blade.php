@@ -81,4 +81,14 @@
     </form>
 </div>
 @endif
+
+@if(! in_array($order->order_status->value, ['cancelled', 'delivered'], true))
+<div class="card" style="margin-top:16px;">
+    <form method="POST" action="{{ route('vendor.orders.cancel', $order) }}" onsubmit="return confirm('Cancel this order? The customer parent order may stay open if other vendors remain.');">
+        @csrf
+        <p style="margin-bottom:12px;color:var(--text-muted);">Cancel only your vendor sub-order. Delivered orders cannot be cancelled.</p>
+        <button type="submit" class="btn btn-secondary" style="background:#dc2626;border-color:#dc2626;color:#fff;">Cancel order</button>
+    </form>
+</div>
+@endif
 @endsection

@@ -3,6 +3,8 @@
 namespace App\Repositories;
 
 use App\Models\CartItem;
+use App\Support\CartOwner;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 class CartRepository extends BaseRepository
@@ -12,14 +14,12 @@ class CartRepository extends BaseRepository
         parent::__construct($model);
     }
 
-    public function getUserCart(int $userId): Collection
+    public function getCart(CartOwner $owner): Collection
     {
-        $items = $this->model->newQuery()
+        $items = $this->ownerQuery($owner)
             ->with(['product.images', 'product.vendor', 'product.category', 'product.grade', 'product.variants', 'variant'])
-            ->where('user_id', $userId)
             ->get();
 
-        // Drop cart rows whose product was soft-deleted or removed.
         $staleIds = $items
             ->filter(fn (CartItem $item) => ! $item->product)
             ->pluck('id');
@@ -32,10 +32,15 @@ class CartRepository extends BaseRepository
         return $items;
     }
 
-    public function findUserItem(int $userId, int $productId, ?int $variantId = null): ?CartItem
+    /** @deprecated Use getCart(CartOwner) */
+    public function getUserCart(int $userId): Collection
     {
-        return $this->model->newQuery()
-            ->where('user_id', $userId)
+        return $this->getCart(new CartOwner(userId: $userId));
+    }
+
+    public function findItem(CartOwner $owner, int $productId, ?int $variantId = null): ?CartItem
+    {
+        return $this->ownerQuery($owner)
             ->where('product_id', $productId)
             ->when(
                 $variantId,
@@ -45,8 +50,31 @@ class CartRepository extends BaseRepository
             ->first();
     }
 
+    /** @deprecated Use findItem(CartOwner, ...) */
+    public function findUserItem(int $userId, int $productId, ?int $variantId = null): ?CartItem
+    {
+        return $this->findItem(new CartOwner(userId: $userId), $productId, $variantId);
+    }
+
+    public function clearCart(CartOwner $owner): void
+    {
+        $this->ownerQuery($owner)->delete();
+    }
+
+    /** @deprecated Use clearCart(CartOwner) */
     public function clearUserCart(int $userId): void
     {
-        $this->model->newQuery()->where('user_id', $userId)->delete();
+        $this->clearCart(new CartOwner(userId: $userId));
+    }
+
+    public function ownerQuery(CartOwner $owner): Builder
+    {
+        $query = $this->model->newQuery();
+
+        if ($owner->userId !== null) {
+            return $query->where('user_id', $owner->userId)->whereNull('guest_id');
+        }
+
+        return $query->where('guest_id', $owner->guestId)->whereNull('user_id');
     }
 }

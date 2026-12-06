@@ -33,6 +33,17 @@ Route::prefix('v1')->group(function (): void {
     // Refresh must stay outside auth:api — expired tokens can still be renewed here
     Route::post('auth/refresh', [AuthController::class, 'refresh']);
 
+    // Guest or logged-in customer cart (send X-Guest-Id when not authenticated)
+    Route::prefix('customer')->group(function (): void {
+        Route::get('cart', [CartController::class, 'index']);
+        Route::get('cart/checkout', [CartController::class, 'checkout']);
+        Route::post('cart', [CartController::class, 'store']);
+        Route::post('cart/{productId}/increment', [CartController::class, 'increment']);
+        Route::post('cart/{productId}/decrement', [CartController::class, 'decrement']);
+        Route::put('cart/{productId}', [CartController::class, 'update']);
+        Route::delete('cart/{productId}', [CartController::class, 'destroy']);
+    });
+
     Route::middleware('auth:api')->group(function (): void {
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::get('auth/me', [AuthController::class, 'me']);
@@ -43,7 +54,7 @@ Route::prefix('v1')->group(function (): void {
         Route::post('notifications/read-all', [NotificationController::class, 'markAllRead']);
         Route::post('notifications/{id}/read', [NotificationController::class, 'markRead']);
 
-        // ── Customer APIs ──────────────────────────────────────────
+        // ── Customer APIs (login required) ─────────────────────────
         Route::middleware('role:customer')->prefix('customer')->group(function (): void {
             Route::get('profile', [ProfileController::class, 'show']);
             Route::post('profile', [ProfileController::class, 'update']);
@@ -55,18 +66,11 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('addresses/{id}', [AddressController::class, 'destroy']);
             Route::post('addresses/{id}/default', [AddressController::class, 'setDefault']);
 
-            Route::get('cart', [CartController::class, 'index']);
-            Route::get('cart/checkout', [CartController::class, 'checkout']);
-            Route::post('cart', [CartController::class, 'store']);
-            Route::post('cart/{productId}/increment', [CartController::class, 'increment']);
-            Route::post('cart/{productId}/decrement', [CartController::class, 'decrement']);
-            Route::put('cart/{productId}', [CartController::class, 'update']);
-            Route::delete('cart/{productId}', [CartController::class, 'destroy']);
-
             Route::get('orders', [OrderController::class, 'index']);
             Route::post('orders', [OrderController::class, 'store']);
             Route::get('orders/{id}', [OrderController::class, 'show']);
             Route::post('orders/{id}/pay', [OrderController::class, 'initiatePayment']);
+            Route::post('orders/{id}/cancel', [OrderController::class, 'cancel']);
             Route::post('payments/verify', [OrderController::class, 'verifyPayment']);
 
             Route::get('painters', [PainterController::class, 'index']);
@@ -109,6 +113,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('orders', [\App\Http\Controllers\Api\VendorController::class, 'orders']);
             Route::get('orders/{id}', [\App\Http\Controllers\Api\VendorController::class, 'showOrder']);
             Route::post('orders/{id}/pack', [\App\Http\Controllers\Api\VendorController::class, 'markPacked']);
+            Route::post('orders/{id}/cancel', [\App\Http\Controllers\Api\VendorController::class, 'cancel']);
         });
     });
 });

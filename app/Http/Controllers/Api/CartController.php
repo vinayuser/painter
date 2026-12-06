@@ -8,21 +8,27 @@ use App\Http\Requests\Cart\UpdateCartRequest;
 use App\Http\Resources\CartItemResource;
 use App\Http\Resources\CheckoutResource;
 use App\Http\Resources\VendorSummaryResource;
-use App\Repositories\CartRepository;
 use App\Services\CartService;
+use App\Support\CartOwner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use RuntimeException;
+use Throwable;
 
 class CartController extends Controller
 {
     public function __construct(
-        protected CartRepository $cartRepository,
         protected CartService $cartService,
     ) {}
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $summary = $this->cartService->getCheckoutSummary(auth('api')->id());
+        try {
+            $owner = $this->resolveOwner($request);
+            $summary = $this->cartService->getCheckoutSummary($owner);
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage(), 'error' => 'guest_or_login_required'], 401);
+        }
 
         return response()->json([
             'data' => CartItemResource::collection($summary['items']),
@@ -48,13 +54,20 @@ class CartController extends Controller
                     ? new VendorSummaryResource($summary['vendor'])
                     : null,
                 'vendor_label' => $summary['vendor_label'],
+                'requires_login' => (bool) ($summary['requires_login'] ?? false),
+                'login_message' => $summary['login_message'] ?? null,
             ],
         ]);
     }
 
-    public function checkout(): JsonResponse
+    public function checkout(Request $request): JsonResponse
     {
-        $summary = $this->cartService->getCheckoutSummary(auth('api')->id());
+        try {
+            $owner = $this->resolveOwner($request);
+            $summary = $this->cartService->getCheckoutSummary($owner);
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage(), 'error' => 'guest_or_login_required'], 401);
+        }
 
         if ($summary['items']->isEmpty()) {
             return response()->json(['message' => 'Your cart is empty.'], 422);
@@ -70,7 +83,7 @@ class CartController extends Controller
     {
         try {
             $item = $this->cartService->addItem(
-                auth('api')->id(),
+                $this->resolveOwner($request),
                 $request->integer('product_id'),
                 $request->integer('quantity'),
                 $request->boolean('replace'),
@@ -81,8 +94,10 @@ class CartController extends Controller
                 'message' => 'Product added to cart.',
                 'data' => new CartItemResource($item),
             ], 201);
-        } catch (\RuntimeException $e) {
-            return response()->json(['message' => $e->getMessage()], 422);
+        } catch (RuntimeException $e) {
+            $code = str_contains($e->getMessage(), 'X-Guest-Id') || str_contains($e->getMessage(), 'Login') ? 401 : 422;
+
+            return response()->json(['message' => $e->getMessage()], $code);
         }
     }
 
@@ -90,7 +105,7 @@ class CartController extends Controller
     {
         try {
             $item = $this->cartService->increment(
-                auth('api')->id(),
+                $this->resolveOwner($request),
                 $productId,
                 $this->variantIdFromRequest($request),
             );
@@ -99,7 +114,7 @@ class CartController extends Controller
                 'message' => 'Quantity increased.',
                 'data' => new CartItemResource($item),
             ]);
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 404);
         }
     }
@@ -108,7 +123,7 @@ class CartController extends Controller
     {
         try {
             $item = $this->cartService->decrement(
-                auth('api')->id(),
+                $this->resolveOwner($request),
                 $productId,
                 $this->variantIdFromRequest($request),
             );
@@ -117,7 +132,7 @@ class CartController extends Controller
                 'message' => $item ? 'Quantity decreased.' : 'Item removed from cart.',
                 'data' => $item ? new CartItemResource($item) : null,
             ]);
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 404);
         }
     }
@@ -126,7 +141,7 @@ class CartController extends Controller
     {
         try {
             $item = $this->cartService->updateQuantity(
-                auth('api')->id(),
+                $this->resolveOwner($request),
                 $productId,
                 $request->integer('quantity'),
                 $this->variantIdFromRequest($request),
@@ -136,7 +151,7 @@ class CartController extends Controller
                 'message' => 'Cart updated.',
                 'data' => new CartItemResource($item),
             ]);
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 404);
         }
     }
@@ -144,17 +159,29 @@ class CartController extends Controller
     public function destroy(Request $request, int $productId): JsonResponse
     {
         try {
-            // `{productId}` accepts cart line id (`data[].id`) or product_id.
             $this->cartService->removeItem(
-                auth('api')->id(),
+                $this->resolveOwner($request),
                 $productId,
                 $this->variantIdFromRequest($request),
             );
 
             return response()->json(['message' => 'Item removed from cart.']);
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 404);
         }
+    }
+
+    protected function resolveOwner(Request $request): CartOwner
+    {
+        if ($request->bearerToken()) {
+            try {
+                auth('api')->setToken($request->bearerToken())->authenticate();
+            } catch (Throwable) {
+                // Fall through to guest id.
+            }
+        }
+
+        return CartOwner::fromRequest($request);
     }
 
     protected function variantIdFromRequest(Request $request): ?int

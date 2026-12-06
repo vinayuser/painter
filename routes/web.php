@@ -90,6 +90,7 @@ Route::prefix('vendor')->name('vendor.')->group(function (): void {
         Route::get('orders', [VendorOrderController::class, 'index'])->name('orders.index');
         Route::get('orders/{order}', [VendorOrderController::class, 'show'])->name('orders.show');
         Route::post('orders/{order}/pack', [VendorOrderController::class, 'markPacked'])->name('orders.pack');
+        Route::post('orders/{order}/cancel', [VendorOrderController::class, 'cancel'])->name('orders.cancel');
         Route::get('notifications', [\App\Http\Controllers\Vendor\NotificationController::class, 'index'])->name('notifications.index');
         Route::post('notifications/read-all', [\App\Http\Controllers\Vendor\NotificationController::class, 'markAllRead'])->name('notifications.read-all');
         Route::post('notifications/{id}/read', [\App\Http\Controllers\Vendor\NotificationController::class, 'markRead'])->name('notifications.read');

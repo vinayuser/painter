@@ -74,14 +74,17 @@ php artisan serve
 - **API Base URL:** `http://localhost:8000/api/v1`
 - **Admin Panel:** `http://localhost:8000/admin`
 
-## Default Credentials
+## Default seed (`php artisan db:seed`)
+
+**Wipes** users/products/orders/bookings/categories (and related rows), then seeds:
+- admin only
+- product commission config (grades + type A/B/C rates)
+
+Delivery vehicle rates (from migration) are kept. Do not run on production unless you intend to erase data.
 
 | Role | Email | Password |
 |------|-------|----------|
 | Admin | admin@paintstore.com | password |
-| Customer | customer@paintstore.com | password |
-| Painter | painter@paintstore.com | password |
-| Delivery Agent | delivery@paintstore.com | password |
 
 ## Project Structure
 

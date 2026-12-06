@@ -280,7 +280,7 @@ Multipart: `reference_images[]` (optional)
 
 | Role | Phone | Login |
 |------|-------|-------|
-| Admin | — | Website `/admin` (admin@paintstore.com / password) |
+| Admin | — | Website `/admin` (seed: admin@paintstore.com / password) |
 | Customer | 9876543210 | `POST /auth/login` → verify-otp |
 | Painter | 9876543211 | `POST /auth/staff/login` (role: painter) → verify-otp |
 | Delivery | 9876543212 | `POST /auth/staff/login` (role: delivery_agent) → verify-otp |

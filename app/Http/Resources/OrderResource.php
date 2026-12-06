@@ -51,7 +51,9 @@ class OrderResource extends JsonResource
             'items' => OrderItemResource::collection($this->whenLoaded('items')),
             'payment' => new PaymentResource($this->whenLoaded('payment')),
             'created_at' => $this->created_at?->toISOString(),
-            'created_at_ist' => $this->created_at ? format_ist($this->created_at, 'd M Y, h:i A') : null,
+            'created_at_ist' => $this->created_at
+                ? $this->created_at->copy()->timezone('Asia/Kolkata')->format('d M Y, h:i A')
+                : null,
         ];
     }
 }

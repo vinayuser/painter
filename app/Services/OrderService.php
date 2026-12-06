@@ -173,6 +173,56 @@ class OrderService
     }
 
     /**
+     * Customer cancel: only while every active sub-order is still early
+     * (pending / packed / assigned). Blocked once any is out for delivery or delivered.
+     */
+    public function customerCancelGroup(OrderGroup $group): OrderGroup
+    {
+        $group->loadMissing('orders');
+
+        if ($group->order_status === OrderStatus::Cancelled) {
+            return $group->fresh(['orders.items', 'orders.vendor', 'customer', 'payment']);
+        }
+
+        $active = $group->orders->filter(
+            fn (Order $order) => $order->order_status !== OrderStatus::Cancelled
+        );
+
+        if ($active->isEmpty()) {
+            return $group->fresh(['orders.items', 'orders.vendor', 'customer', 'payment']);
+        }
+
+        $blocked = $active->first(
+            fn (Order $order) => in_array($order->order_status, [
+                OrderStatus::OutForDelivery,
+                OrderStatus::Delivered,
+            ], true)
+        );
+
+        if ($blocked) {
+            throw new \RuntimeException(
+                'This order cannot be cancelled because it is already out for delivery or delivered.'
+            );
+        }
+
+        $allowed = [
+            OrderStatus::Pending,
+            OrderStatus::Packed,
+            OrderStatus::Assigned,
+        ];
+
+        foreach ($active as $order) {
+            if (! in_array($order->order_status, $allowed, true)) {
+                throw new \RuntimeException(
+                    'This order cannot be cancelled at its current stage.'
+                );
+            }
+        }
+
+        return $this->cancelGroup($group);
+    }
+
+    /**
      * @param  Collection<int, mixed>  $vendorItems
      * @return array{total: float, lines: list<array<string, mixed>>}
      */

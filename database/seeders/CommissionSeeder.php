@@ -8,6 +8,11 @@ use App\Models\Grade;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
+/**
+ * Seeds product-related commission config only:
+ * - Grades (Premium / Standard / Economy)
+ * - Category types A / B / C × grade commission % matrix
+ */
 class CommissionSeeder extends Seeder
 {
     public function run(): void

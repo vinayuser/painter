@@ -2,7 +2,7 @@
 	"info": {
 		"_postman_id": "paint-store-api-collection",
 		"name": "Paint Store API",
-		"description": "Complete REST API collection for Paint Store Management System.\n\n## Setup\n1. Import this collection into Postman\n2. Set `base_url` (default: https://painter.rainbowstonerealestate.com/api/v1; local: http://127.0.0.1:8000/api/v1)\n3. Login sends OTP — run **Verify OTP - Customer** to save `customer_token`\n\n## OTP Auth Flow\n1. Register or Login → returns `session_id`\n2. POST /auth/verify-otp with phone, otp, session_id, role\n3. Dev mode (no TWOFACTOR_API_KEY): use OTP `123456`\n\n## Multi-vendor checkout (important)\n- Cart can mix vendors — no more 409 different_vendor\n- Checkout / place order returns a **parent order group** with `vendors[]` (one sub-order per vendor)\n- Save `data.id` as `order_id` (parent group id) for GET detail + pay\n- One Razorpay payment = group `products_total`; delivery fee is **per vendor**, cash on delivery\n- Each vendor sub-order has its own `order_status` / packing / delivery status\n- Push notifications still use **sub-order** `order_id`; GET by sub-order id resolves to parent group\n\n## Pack variants\n- Each product includes `variants` (label, price, stock, unit, weight, is_default) and `starting_price`\n- **List Products** saves `product_id` and the default `variant_id`\n- Add to cart with `product_id` + `variant_id`. Omit `variant_id` to use the default pack\n- Increment, decrement, update, and remove send `variant_id` when the cart has more than one pack of the same product\n- Orders snapshot the pack: `variant_id`, `variant_label`, `unit_price`\n- Delivery fee is based on pack weight per vendor: `delivery_charge`, `payload_kg`, `delivery_vehicle`\n\n## Sample product IDs (after seed)\n| ID | Product | Vendor |\n|----|---------|--------|\n| 1 | Royal Emulsion White | Sharma Paint Supplies |\n| 3 | Wall Primer 10L | Paint Store (platform) |\n\n## Roles\n- **Customer** → POST /auth/login + verify-otp (role: customer)\n- **Painter** → POST /auth/staff/login (role: painter) + verify-otp\n- **Delivery** → POST /auth/staff/login (role: delivery_agent) + verify-otp\n- **Vendor** → Website panel /vendor (email login)\n- **Admin** → Website only at /admin\n\n## Painter work flow\naccept → start → before-images → after-images (or use /complete for both at once)\n\n## Sample phones\n| Role | Phone |\n|------|-------|\n| Customer | 9876543210 |\n| Painter | 9876543211 |\n| Delivery | 9876543212 |\n",
+		"description": "Complete REST API collection for Paint Store Management System.\n\n## Setup\n1. Import this collection into Postman\n2. Set `base_url` (default: https://painter.rainbowstonerealestate.com/api/v1; local: http://127.0.0.1:8000/api/v1)\n3. Login sends OTP — run **Verify OTP - Customer** to save `customer_token`\n\n## OTP Auth Flow\n1. Register or Login → returns `session_id`\n2. POST /auth/verify-otp with phone, otp, session_id, role\n3. Dev mode (no TWOFACTOR_API_KEY): use OTP `123456`\n\n## Guest browse + cart (no login)\n- Products / categories / featured are public\n- Cart APIs work without token if you send header `X-Guest-Id: <uuid>`\n- On OTP verify, send the same `X-Guest-Id` to merge guest cart into the user\n- Addresses + place order + pay still require customer Bearer token\n\n## Multi-vendor checkout (important)\n- Cart can mix vendors — no more 409 different_vendor\n- Checkout / place order returns a **parent order group** with `vendors[]` (one sub-order per vendor)\n- Save `data.id` as `order_id` (parent group id) for GET detail + pay\n- One Razorpay payment = group `products_total`; delivery fee is **per vendor**, cash on delivery\n- Each vendor sub-order has its own `order_status` / packing / delivery status\n- Push notifications still use **sub-order** `order_id`; GET by sub-order id resolves to parent group\n\n## Pack variants\n- Each product includes `variants` (label, price, stock, unit, weight, is_default) and `starting_price`\n- **List Products** saves `product_id` and the default `variant_id`\n- Add to cart with `product_id` + `variant_id`. Omit `variant_id` to use the default pack\n- Increment, decrement, update, and remove send `variant_id` when the cart has more than one pack of the same product\n- Orders snapshot the pack: `variant_id`, `variant_label`, `unit_price`\n- Delivery fee is based on pack weight per vendor: `delivery_charge`, `payload_kg`, `delivery_vehicle`\n\n## Sample product IDs (after seed)\n| ID | Product | Vendor |\n|----|---------|--------|\n| 1 | Royal Emulsion White | Sharma Paint Supplies |\n| 3 | Wall Primer 10L | Paint Store (platform) |\n\n## Roles\n- **Customer** → POST /auth/login + verify-otp (role: customer)\n- **Painter** → POST /auth/staff/login (role: painter) + verify-otp\n- **Delivery** → POST /auth/staff/login (role: delivery_agent) + verify-otp\n- **Vendor** → Website panel /vendor (email login)\n- **Admin** → Website only at /admin\n\n## Painter work flow\naccept → start → before-images → after-images (or use /complete for both at once)\n\n## Sample phones\n| Role | Phone |\n|------|-------|\n| Customer | 9876543210 |\n| Painter | 9876543211 |\n| Delivery | 9876543212 |\n",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"variable": [
@@ -69,6 +69,10 @@
 		{
 			"key": "sub_order_id",
 			"value": ""
+		},
+		{
+			"key": "guest_id",
+			"value": "00000000-0000-4000-8000-000000000001"
 		}
 	],
 	"item": [
@@ -1230,7 +1234,7 @@
 				},
 				{
 					"name": "Cart",
-					"description": "Multi-vendor cart: add products from any vendors.\n\nCheckout groups items by vendor with a separate delivery fee per vendor (payload-based).\nOptional `replace: true` clears the cart before adding.\n\nKey response fields: `summary.vendors[]`, `vendor_count`, overall `delivery_charge`, `grand_total`.\nSaved **example responses** on Get Cart / Checkout Preview show the new JSON.",
+					"description": "Guest or logged-in cart.\\n\\nWithout login: send header `X-Guest-Id` (persist a UUID on the device).\\nWith login: Bearer token; cart is keyed by user (guest id ignored when authenticated).\\nAfter OTP verify, send `X-Guest-Id` once so the server merges the guest cart.\\n\\nAddresses and place-order remain login-required.",
 					"item": [
 						{
 							"name": "Get Cart",
@@ -1333,6 +1337,12 @@
 									{
 										"key": "Accept",
 										"value": "application/json"
+									},
+									{
+										"key": "X-Guest-Id",
+										"value": "{{guest_id}}",
+										"type": "text",
+										"description": "Required when not logged in"
 									}
 								],
 								"body": {
@@ -1345,7 +1355,7 @@
 									}
 								},
 								"url": "{{base_url}}/customer/cart",
-								"description": "Add a pack to the cart. `variant_id` is the pack from `product.variants` (10 Kg, 5 Kg, etc.). Omit it to use the default pack. Same product can be in the cart twice if the packs differ."
+								"description": "Add pack to cart. Guest: `X-Guest-Id` header. Logged-in: Bearer token.\\nBody: product_id, variant_id, quantity."
 							},
 							"response": [
 								{
@@ -1714,7 +1724,7 @@
 				},
 				{
 					"name": "Orders & Payment",
-					"description": "Checkout creates a **parent order group** with one **sub-order per vendor**.\n\n- `data.id` / collection var `order_id` = parent group id (use for GET + pay)\n- `data.vendors[]` = per-vendor totals, delivery, and **status**\n- `data.sub_orders[]` = full OrderResource per vendor\n- One Razorpay payment = `products_total`; delivery is COD per vendor\n- Cancelling one sub-order leaves the parent open if others remain\n\nSaved **example responses** on Place Order / List / Detail / Pay / Verify.",
+					"description": "Checkout creates a **parent order group** with one **sub-order per vendor**.\n\n- `data.id` / collection var `order_id` = parent group id (use for GET + pay + cancel)\n- `data.vendors[]` = per-vendor totals, delivery, and **status**\n- `data.sub_orders[]` = full OrderResource per vendor\n- One Razorpay payment = `products_total`; delivery is COD per vendor\n- Customer cancel (`POST .../orders/{id}/cancel`) only while all active sub-orders are `pending` / `packed` / `assigned` — blocked once any is `out_for_delivery` or `delivered`\n- Vendor cancel of one sub-order leaves the parent open if others remain\n\nSaved **example responses** on Place Order / List / Detail / Pay / Verify / Cancel.",
 					"item": [
 						{
 							"name": "Place Order (Saved Address)",
@@ -2258,6 +2268,80 @@
 									],
 									"cookie": [],
 									"body": "{\n  \"message\": \"Payment verified successfully.\",\n  \"data\": {\n    \"id\": 9,\n    \"order_id\": 101,\n    \"order_group_id\": 55,\n    \"razorpay_order_id\": \"order_RzpExample123\",\n    \"razorpay_payment_id\": \"pay_xxx\",\n    \"amount\": 2000,\n    \"currency\": \"INR\",\n    \"status\": \"paid\",\n    \"paid_at\": \"2026-12-01T16:05:00.000000Z\"\n  },\n  \"order\": {\n    \"id\": 55,\n    \"order_number\": \"ORD-ABCDEF1234\",\n    \"group_number\": \"ORD-ABCDEF1234\",\n    \"products_total\": 2000,\n    \"delivery_total\": 130,\n    \"delivery_charge\": 130,\n    \"grand_total\": 2130,\n    \"amount_to_collect\": 130,\n    \"payment_method\": \"online\",\n    \"payment_status\": \"paid\",\n    \"order_status\": \"pending\",\n    \"shipping_address\": \"123 Main Street, Mumbai, 400001\",\n    \"shipping_phone\": \"9876543210\",\n    \"notes\": \"Deliver before 5 PM\",\n    \"vendor_count\": 2,\n    \"vendors\": [\n      {\n        \"sub_order_id\": 101,\n        \"sub_order_number\": \"ORD-ABCDEF1234-1\",\n        \"sub_order_index\": 1,\n        \"vendor\": {\n          \"id\": 5,\n          \"name\": \"Ravi Sharma\",\n          \"business_name\": \"Sharma Paint Supplies\",\n          \"display_name\": \"Sharma Paint Supplies\"\n        },\n        \"vendor_label\": \"Sharma Paint Supplies\",\n        \"total_amount\": 1500,\n        \"delivery_charge\": 80,\n        \"grand_total\": 1580,\n        \"amount_to_collect\": 80,\n        \"payload_kg\": 20,\n        \"delivery_vehicle\": \"bike\",\n        \"delivery_vehicle_label\": \"Bike\",\n        \"delivery_note\": \"Pay \\u20b980 delivery charge in cash when this vendor order is delivered.\",\n        \"order_status\": \"pending\",\n        \"is_cancelled\": false,\n        \"payment_status\": \"paid\",\n        \"vendor_packing_status\": \"pending\",\n        \"delivery_status\": \"pending\",\n        \"items\": [\n          {\n            \"id\": 201,\n            \"product_id\": 1,\n            \"variant_id\": 1,\n            \"product_name\": \"Royal Emulsion White (10 Kg)\",\n            \"variant_label\": \"10 Kg\",\n            \"unit_price\": 750,\n            \"quantity\": 2,\n            \"subtotal\": 1500\n          }\n        ]\n      },\n      {\n        \"sub_order_id\": 102,\n        \"sub_order_number\": \"ORD-ABCDEF1234-2\",\n        \"sub_order_index\": 2,\n        \"vendor\": null,\n        \"vendor_label\": \"Paint Store\",\n        \"total_amount\": 500,\n        \"delivery_charge\": 50,\n        \"grand_total\": 550,\n        \"amount_to_collect\": 50,\n        \"payload_kg\": 10,\n        \"delivery_vehicle\": \"bike\",\n        \"delivery_vehicle_label\": \"Bike\",\n        \"delivery_note\": \"Pay \\u20b950 delivery charge in cash when this vendor order is delivered.\",\n        \"order_status\": \"pending\",\n        \"is_cancelled\": false,\n        \"payment_status\": \"paid\",\n        \"vendor_packing_status\": \"pending\",\n        \"delivery_status\": \"pending\",\n        \"items\": [\n          {\n            \"id\": 202,\n            \"product_id\": 3,\n            \"variant_id\": 3,\n            \"product_name\": \"Wall Primer 10L (10 L)\",\n            \"variant_label\": \"10 L\",\n            \"unit_price\": 500,\n            \"quantity\": 1,\n            \"subtotal\": 500\n          }\n        ]\n      }\n    ],\n    \"sub_orders\": [\n      {\n        \"id\": 101,\n        \"order_group_id\": 55,\n        \"sub_order_index\": 1,\n        \"order_number\": \"ORD-ABCDEF1234-1\",\n        \"group_number\": \"ORD-ABCDEF1234\",\n        \"total_amount\": 1500,\n        \"delivery_charge\": 80,\n        \"grand_total\": 1580,\n        \"amount_to_collect\": 80,\n        \"order_status\": \"pending\",\n        \"payment_status\": \"pending\",\n        \"vendor_packing_status\": \"pending\",\n        \"delivery_status\": \"pending\",\n        \"vendor\": {\n          \"id\": 5,\n          \"name\": \"Ravi Sharma\",\n          \"business_name\": \"Sharma Paint Supplies\",\n          \"display_name\": \"Sharma Paint Supplies\"\n        }\n      },\n      {\n        \"id\": 102,\n        \"order_group_id\": 55,\n        \"sub_order_index\": 2,\n        \"order_number\": \"ORD-ABCDEF1234-2\",\n        \"group_number\": \"ORD-ABCDEF1234\",\n        \"total_amount\": 500,\n        \"delivery_charge\": 50,\n        \"grand_total\": 550,\n        \"amount_to_collect\": 50,\n        \"order_status\": \"pending\",\n        \"payment_status\": \"pending\",\n        \"vendor_packing_status\": \"pending\",\n        \"delivery_status\": \"pending\",\n        \"vendor\": null\n      }\n    ],\n    \"payment\": null,\n    \"customer\": {\n      \"id\": 2,\n      \"name\": \"Demo Customer\",\n      \"phone\": \"9876543210\"\n    },\n    \"created_at\": \"2026-12-01T16:00:00.000000Z\"\n  }\n}"
+								}
+							]
+						},
+						{
+							"name": "Cancel Order",
+							"request": {
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{customer_token}}",
+											"type": "string"
+										}
+									]
+								},
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json"
+									}
+								],
+								"url": "{{base_url}}/customer/orders/{{order_id}}/cancel",
+								"description": "Customer cancels the **parent group** (and all active sub-orders).\n\nAllowed only while every active sub-order is `pending`, `packed`, or `assigned`.\nReturns **422** if any sub-order is already `out_for_delivery` or `delivered`.\nAccepts group id or a sub-order id (same as GET detail)."
+							},
+							"response": [
+								{
+									"name": "200 Cancelled",
+									"originalRequest": {
+										"method": "POST",
+										"header": [
+											{
+												"key": "Accept",
+												"value": "application/json"
+											}
+										],
+										"url": "{{base_url}}/customer/orders/{{order_id}}/cancel"
+									},
+									"status": "OK",
+									"code": 200,
+									"_postman_previewlanguage": "json",
+									"header": [
+										{
+											"key": "Content-Type",
+											"value": "application/json"
+										}
+									],
+									"cookie": [],
+									"body": "{\n  \"message\": \"Order cancelled successfully.\",\n  \"data\": {\n    \"id\": 55,\n    \"order_number\": \"ORD-ABCDEF1234\",\n    \"group_number\": \"ORD-ABCDEF1234\",\n    \"order_status\": \"cancelled\",\n    \"payment_status\": \"pending\",\n    \"vendor_count\": 2,\n    \"vendors\": [\n      {\n        \"sub_order_id\": 101,\n        \"order_status\": \"cancelled\",\n        \"is_cancelled\": true\n      },\n      {\n        \"sub_order_id\": 102,\n        \"order_status\": \"cancelled\",\n        \"is_cancelled\": true\n      }\n    ]\n  }\n}"
+								},
+								{
+									"name": "422 Too late — out for delivery",
+									"originalRequest": {
+										"method": "POST",
+										"header": [
+											{
+												"key": "Accept",
+												"value": "application/json"
+											}
+										],
+										"url": "{{base_url}}/customer/orders/{{order_id}}/cancel"
+									},
+									"status": "Unprocessable Entity",
+									"code": 422,
+									"_postman_previewlanguage": "json",
+									"header": [
+										{
+											"key": "Content-Type",
+											"value": "application/json"
+										}
+									],
+									"cookie": [],
+									"body": "{\n  \"message\": \"This order cannot be cancelled because it is already out for delivery or delivered.\"\n}"
 								}
 							]
 						}

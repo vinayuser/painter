@@ -60,7 +60,9 @@ class OrderGroupResource extends JsonResource
             'payment' => new PaymentResource($this->whenLoaded('payment')),
             'customer' => new UserResource($this->whenLoaded('customer')),
             'created_at' => $this->created_at?->toISOString(),
-            'created_at_ist' => $this->created_at ? format_ist($this->created_at, 'd M Y, h:i A') : null,
+            'created_at_ist' => $this->created_at
+                ? $this->created_at->copy()->timezone('Asia/Kolkata')->format('d M Y, h:i A')
+                : null,
             // Flat sub-orders for clients that prefer OrderResource shape per vendor.
             'sub_orders' => OrderResource::collection($this->whenLoaded('orders')),
         ];
