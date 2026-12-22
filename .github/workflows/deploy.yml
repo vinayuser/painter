@@ -60,15 +60,17 @@ jobs:
           NEW_HASH=$(md5sum composer.lock | cut -d' ' -f1)
           OLD_HASH=$(cat "$LOCK_HASH_FILE" 2>/dev/null || true)
 
+          # Server vendor/ includes dev packages that are registered in the package manifest,
+          # so --no-dev must not be used here or artisan fails to boot.
           if [ "$NEW_HASH" != "$OLD_HASH" ] || [ ! -f vendor/autoload.php ]; then
             echo "composer.lock changed - installing dependencies"
-            composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts
-            php artisan package:discover --ansi
+            composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts
             echo "$NEW_HASH" > "$LOCK_HASH_FILE"
           else
             echo "composer.lock unchanged - skipping composer install"
-            composer dump-autoload --optimize --no-dev --no-scripts
+            composer dump-autoload --optimize --no-scripts
           fi
+          php artisan package:discover --ansi
 
           [ -L public/storage ] || php artisan storage:link
 
