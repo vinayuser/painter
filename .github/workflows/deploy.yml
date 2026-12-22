@@ -1,0 +1,85 @@
+name: Deploy to Hostinger
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure SSH
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      # Server keeps its own .env, vendor/, storage/, public/storage symlink and root .htaccess.
+      # No --delete: files that exist only on the server are left alone.
+      - name: Sync code
+        run: |
+          rsync -az --itemize-changes \
+            -e "ssh -i ~/.ssh/deploy_key -p ${{ secrets.DEPLOY_PORT }}" \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='/.htaccess' \
+            --exclude='/vendor/' \
+            --exclude='/node_modules/' \
+            --exclude='/storage/' \
+            --exclude='/public/storage' \
+            --exclude='/public/build/' \
+            --exclude='/public/hot' \
+            --exclude='/bootstrap/cache/*.php' \
+            --exclude='/tests/' \
+            ./ "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:${{ secrets.DEPLOY_PATH }}/"
+
+      - name: Install dependencies, migrate, clear caches
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "${{ secrets.DEPLOY_PORT }}" \
+            "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+            "DEPLOY_PATH='${{ secrets.DEPLOY_PATH }}' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd "$DEPLOY_PATH"
+
+          LOCK_HASH_FILE=storage/app/.deploy_composer_lock.md5
+          NEW_HASH=$(md5sum composer.lock | cut -d' ' -f1)
+          OLD_HASH=$(cat "$LOCK_HASH_FILE" 2>/dev/null || true)
+
+          if [ "$NEW_HASH" != "$OLD_HASH" ] || [ ! -f vendor/autoload.php ]; then
+            echo "composer.lock changed - installing dependencies"
+            composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts
+            php artisan package:discover --ansi
+            echo "$NEW_HASH" > "$LOCK_HASH_FILE"
+          else
+            echo "composer.lock unchanged - skipping composer install"
+            composer dump-autoload --optimize --no-dev --no-scripts
+          fi
+
+          [ -L public/storage ] || php artisan storage:link
+
+          # Runs only migrations that have not been run yet. Existing data is untouched.
+          php artisan migrate --force
+
+          php artisan optimize:clear
+          php artisan migrate:status | tail -5
+          echo "Deploy finished at $(date)"
+          REMOTE
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
