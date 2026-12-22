@@ -14,6 +14,7 @@
         <table class="table table-striped table-hover mb-0">
             <thead>
                 <tr>
+                    <th style="width:60px;">Image</th>
                     <th>Name</th>
                     <th>Slug</th>
                     <th>Type</th>
@@ -25,6 +26,13 @@
             <tbody>
                 @foreach($categories as $category)
                     <tr>
+                        <td>
+                            @if($category->image)
+                                <img src="{{ asset('storage/'.$category->image) }}" alt="{{ $category->name }}" class="rounded" style="height:40px;width:40px;object-fit:cover;">
+                            @else
+                                <span class="text-muted">—</span>
+                            @endif
+                        </td>
                         <td><a href="{{ route('admin.categories.show', $category) }}">{{ $category->name }}</a></td>
                         <td><code>{{ $category->slug }}</code></td>
                         <td><span class="badge badge-gray">{{ $category->category_type?->shortLabel() ?? '—' }}</span></td>

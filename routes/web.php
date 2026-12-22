@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\NotificationController as AdminNotificationContro
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\PainterBookingController;
 use App\Http\Controllers\Admin\PainterController;
+use App\Http\Controllers\Admin\PainterRatingController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\UserController;
@@ -64,6 +65,10 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
         Route::post('order-groups/{orderGroup}/cancel', [OrderController::class, 'cancelGroup'])->name('order-groups.cancel');
         Route::resource('bookings', PainterBookingController::class)->only(['index', 'show', 'edit', 'update']);
+        Route::post('bookings/{booking}/approve-work', [PainterBookingController::class, 'approveWork'])->name('bookings.approve-work');
+        Route::post('bookings/{booking}/reject-work', [PainterBookingController::class, 'rejectWork'])->name('bookings.reject-work');
+        Route::get('painter-ratings', [PainterRatingController::class, 'index'])->name('painter-ratings.index');
+        Route::delete('painter-ratings/{painterRating}', [PainterRatingController::class, 'destroy'])->name('painter-ratings.destroy');
         Route::get('addresses', [AddressController::class, 'index'])->name('addresses.index');
         Route::get('carts', [CartItemController::class, 'index'])->name('carts.index');
         Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');

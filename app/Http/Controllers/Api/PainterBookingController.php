@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Enums\BookingStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Booking\CreateBookingRequest;
+use App\Http\Requests\Booking\StorePainterRatingRequest;
 use App\Http\Requests\Booking\UploadAfterImagesRequest;
 use App\Http\Requests\Booking\UploadBeforeImagesRequest;
 use App\Http\Requests\Booking\UploadWorkImagesRequest;
 use App\Http\Resources\PainterBookingResource;
+use App\Http\Resources\PainterRatingResource;
 use App\Models\PainterBooking;
 use App\Repositories\PainterBookingRepository;
 use App\Services\NotificationService;
@@ -71,6 +73,31 @@ class PainterBookingController extends Controller
         $this->authorize('view', $booking);
 
         return response()->json(['data' => new PainterBookingResource($booking)]);
+    }
+
+    public function rate(StorePainterRatingRequest $request, int $id): JsonResponse
+    {
+        $booking = $this->bookingRepository->findWithRelations($id);
+
+        if (! $booking) {
+            return response()->json(['message' => 'Booking not found.'], 404);
+        }
+
+        try {
+            $rating = $this->bookingService->rateBooking(
+                $booking,
+                auth('api')->id(),
+                (int) $request->integer('rating'),
+                $request->input('review'),
+            );
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => 'Thank you for rating the painter.',
+            'data' => new PainterRatingResource($rating->load('customer')),
+        ], 201);
     }
 
     public function accept(int $id): JsonResponse
@@ -170,10 +197,6 @@ class PainterBookingController extends Controller
     public function uploadWorkImages(UploadWorkImagesRequest $request, int $id): JsonResponse
     {
         $booking = $this->getPainterBooking($id);
-
-        if ($booking->status !== BookingStatus::InProgress) {
-            return response()->json(['message' => 'Booking must be in progress. Call /start first.'], 422);
-        }
 
         try {
             $booking = $this->bookingService->completeWithImages(

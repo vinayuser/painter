@@ -86,6 +86,32 @@ class Order extends Model
         return $this->grandTotal();
     }
 
+    /**
+     * Explicit rider cash-collection breakup (order cost vs delivery charge).
+     *
+     * @return array<string, float|bool>
+     */
+    public function collectionBreakdown(): array
+    {
+        $orderAmount = round((float) $this->total_amount, 2);
+        $deliveryCharge = round((float) $this->delivery_charge, 2);
+        $isPrepaid = $this->payment_method === PaymentMethod::Online
+            && $this->payment_status === PaymentStatus::Paid;
+
+        $orderToCollect = $isPrepaid ? 0.0 : $orderAmount;
+        $orderPaidOnline = $isPrepaid ? $orderAmount : 0.0;
+
+        return [
+            'order_amount' => $orderAmount,
+            'order_amount_to_collect' => $orderToCollect,
+            'order_amount_paid_online' => $orderPaidOnline,
+            'delivery_charge' => $deliveryCharge,
+            'delivery_charge_to_collect' => $deliveryCharge,
+            'total_to_collect' => round($orderToCollect + $deliveryCharge, 2),
+            'is_order_prepaid' => $isPrepaid,
+        ];
+    }
+
     public function isPackingTimerActive(): bool
     {
         return $this->vendor_packing_status === VendorPackingStatus::Pending

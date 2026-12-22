@@ -37,6 +37,7 @@
                 ['route' => 'admin.orders.index', 'pattern' => 'admin.orders.*', 'icon' => 'fa-shopping-cart', 'label' => 'Orders'],
                 ['route' => 'admin.payments.index', 'pattern' => 'admin.payments.*', 'icon' => 'fa-credit-card', 'label' => 'Payments'],
                 ['route' => 'admin.bookings.index', 'pattern' => 'admin.bookings.*', 'icon' => 'fa-calendar-check', 'label' => 'Painter bookings'],
+                ['route' => 'admin.painter-ratings.index', 'pattern' => 'admin.painter-ratings.*', 'icon' => 'fa-star', 'label' => 'Painter ratings'],
                 ['route' => 'admin.carts.index', 'pattern' => 'admin.carts.*', 'icon' => 'fa-shopping-basket', 'label' => 'Abandoned carts'],
                 ['route' => 'admin.addresses.index', 'pattern' => 'admin.addresses.*', 'icon' => 'fa-map-marker-alt', 'label' => 'Addresses'],
             ],

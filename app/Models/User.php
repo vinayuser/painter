@@ -132,8 +132,16 @@ class User extends Authenticatable implements JWTSubject
         return $this->hasMany(PainterPortfolio::class, 'painter_id');
     }
 
+    public function painterRatings(): HasMany
+    {
+        return $this->hasMany(PainterRating::class, 'painter_id');
+    }
+
     public function completedJobsCount(): int
     {
-        return $this->assignedBookings()->where('status', \App\Enums\BookingStatus::Completed)->count();
+        return $this->assignedBookings()
+            ->where('status', \App\Enums\BookingStatus::Completed)
+            ->where('work_approval_status', \App\Enums\WorkApprovalStatus::Approved)
+            ->count();
     }
 }

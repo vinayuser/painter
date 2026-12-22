@@ -79,6 +79,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('bookings', [PainterBookingController::class, 'customerIndex']);
             Route::post('bookings', [PainterBookingController::class, 'store']);
             Route::get('bookings/{id}', [PainterBookingController::class, 'show']);
+            Route::post('bookings/{id}/rating', [PainterBookingController::class, 'rate']);
         });
 
         // ── Painter APIs ───────────────────────────────────────────
@@ -102,6 +103,8 @@ Route::prefix('v1')->group(function (): void {
             Route::post('profile', [ProfileController::class, 'update']);
 
             Route::get('orders', [DeliveryController::class, 'index']);
+            Route::get('orders/history', [DeliveryController::class, 'history']);
+            Route::get('payments', [DeliveryController::class, 'payments']);
             Route::get('orders/{id}', [DeliveryController::class, 'show']);
             Route::post('orders/{id}/accept', [DeliveryController::class, 'accept']);
             Route::patch('orders/{id}/status', [DeliveryController::class, 'updateStatus']);

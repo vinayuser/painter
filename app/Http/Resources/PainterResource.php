@@ -23,6 +23,12 @@ class PainterResource extends JsonResource
             'specialization' => $this->specialization,
             'is_verified' => $this->is_verified,
             'completed_jobs' => $this->when(isset($this->completed_jobs_count), $this->completed_jobs_count),
+            'average_rating' => $this->when(
+                array_key_exists('painter_ratings_avg_rating', $this->getAttributes()),
+                fn () => $this->painter_ratings_avg_rating !== null ? round((float) $this->painter_ratings_avg_rating, 2) : null
+            ),
+            'ratings_count' => $this->when(isset($this->painter_ratings_count), (int) $this->painter_ratings_count),
+            'recent_ratings' => PainterRatingResource::collection($this->whenLoaded('recentRatings')),
             'portfolios' => PainterPortfolioResource::collection($this->whenLoaded('portfolios')),
             'recent_works' => BookingImageResource::collection($this->whenLoaded('recentWorks')),
         ];

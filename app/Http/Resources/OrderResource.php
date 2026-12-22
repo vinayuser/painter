@@ -28,6 +28,7 @@ class OrderResource extends JsonResource
                 : null,
             'grand_total' => $this->grandTotal(),
             'amount_to_collect' => $this->amountToCollect(),
+            'collection_breakdown' => $this->collectionBreakdown(),
             'payment_method' => $this->payment_method?->value,
             'payment_status' => $this->payment_status?->value,
             'order_status' => $this->order_status?->value,
@@ -45,6 +46,9 @@ class OrderResource extends JsonResource
                 ? Storage::disk('public')->url($this->delivery_proof_path)
                 : null,
             'delivered_at' => $this->delivered_at?->toISOString(),
+            'delivered_at_ist' => $this->delivered_at
+                ? $this->delivered_at->copy()->timezone('Asia/Kolkata')->format('d M Y, h:i A')
+                : null,
             'customer' => new UserResource($this->whenLoaded('customer')),
             'vendor' => new UserResource($this->whenLoaded('vendor')),
             'delivery_agent' => new UserResource($this->whenLoaded('deliveryAgent')),

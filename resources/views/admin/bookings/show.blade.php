@@ -11,6 +11,18 @@
 <div class="page-header">
     <h1>Booking {{ $booking->booking_number }}</h1>
     <div>
+        @if($booking->status === \App\Enums\BookingStatus::Completed && $booking->work_approval_status !== \App\Enums\WorkApprovalStatus::Approved)
+            <form method="POST" action="{{ route('admin.bookings.approve-work', $booking) }}" style="display:inline;">
+                @csrf
+                <button type="submit" class="btn btn-sm btn-success"><i class="fas fa-check"></i> Approve Work</button>
+            </form>
+        @endif
+        @if($booking->status === \App\Enums\BookingStatus::Completed && $booking->work_approval_status !== \App\Enums\WorkApprovalStatus::Rejected)
+            <form method="POST" action="{{ route('admin.bookings.reject-work', $booking) }}" style="display:inline;" onsubmit="return confirm('Reject this painter work?');">
+                @csrf
+                <button type="submit" class="btn btn-sm btn-danger"><i class="fas fa-times"></i> Reject Work</button>
+            </form>
+        @endif
         <a href="{{ route('admin.bookings.edit', $booking) }}" class="btn btn-sm btn-primary"><i class="fas fa-edit"></i> Manage</a>
         <a href="{{ route('admin.bookings.index') }}" class="btn btn-sm btn-default">Back</a>
     </div>
@@ -23,6 +35,17 @@
             <div class="card-body">
                 <dl class="row mb-0">
                     <dt class="col-5">Status</dt><dd class="col-7"><span class="badge badge-yellow">{{ $booking->status->label() }}</span></dd>
+                    @if($booking->status === \App\Enums\BookingStatus::Completed)
+                        <dt class="col-5">Work Approval</dt>
+                        <dd class="col-7">
+                            <span class="badge {{ $booking->work_approval_status === \App\Enums\WorkApprovalStatus::Approved ? 'badge-success' : ($booking->work_approval_status === \App\Enums\WorkApprovalStatus::Rejected ? 'badge-danger' : 'badge-warning') }}">
+                                {{ $booking->work_approval_status?->label() ?? 'Pending Approval' }}
+                            </span>
+                            @if($booking->work_approved_at)
+                                <div class="small text-muted mt-1">{{ $booking->work_approved_at->copy()->timezone('Asia/Kolkata')->format('d M Y, h:i A') }}</div>
+                            @endif
+                        </dd>
+                    @endif
                     <dt class="col-5">Date</dt><dd class="col-7">{{ $booking->booking_date->format('d M Y') }}</dd>
                     <dt class="col-5">Time</dt><dd class="col-7">{{ $booking->booking_time }}</dd>
                     <dt class="col-5">Customer</dt><dd class="col-7"><a href="{{ route('admin.customers.show', $booking->customer) }}">{{ $booking->customer->name }}</a></dd>
@@ -59,6 +82,23 @@
                 @endif
             </div>
         </div>
+
+        @if($booking->rating)
+            <div class="card mt-3">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h3 class="card-title"><i class="fas fa-star mr-1"></i> Customer Rating</h3>
+                    <form method="POST" action="{{ route('admin.painter-ratings.destroy', $booking->rating) }}" onsubmit="return confirm('Delete this rating?');">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-xs btn-danger"><i class="fas fa-trash"></i> Delete Rating</button>
+                    </form>
+                </div>
+                <div class="card-body">
+                    <p class="mb-1"><strong>Rating:</strong> <span class="badge badge-yellow">{{ $booking->rating->rating }} / 5</span></p>
+                    <p class="mb-0"><strong>Review:</strong> {{ $booking->rating->review ?: 'No comment' }}</p>
+                </div>
+            </div>
+        @endif
     </div>
 </div>
 @endsection

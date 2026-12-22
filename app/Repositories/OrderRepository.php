@@ -24,11 +24,35 @@ class OrderRepository extends BaseRepository
     public function forDeliveryAgent(int $agentId, int $perPage = 15, ?string $filter = null): LengthAwarePaginator
     {
         return $this->model->newQuery()
-            ->with(['items.variant', 'customer', 'payment', 'vendor'])
+            ->with(['group', 'items.product.variants', 'items.variant', 'customer', 'payment', 'vendor', 'deliveryAgent'])
             ->where('delivery_agent_id', $agentId)
-            ->when($filter === 'pending', fn ($q) => $q->where('order_status', '!=', \App\Enums\OrderStatus::Delivered))
+            ->when($filter === 'pending', fn ($q) => $q->whereNotIn('order_status', [
+                \App\Enums\OrderStatus::Delivered,
+                \App\Enums\OrderStatus::Cancelled,
+            ]))
             ->when($filter === 'completed', fn ($q) => $q->where('order_status', \App\Enums\OrderStatus::Delivered))
-            ->latest()
+            ->when(
+                $filter === 'completed',
+                fn ($q) => $q->orderByDesc('delivered_at')->orderByDesc('id'),
+                fn ($q) => $q->latest()
+            )
+            ->paginate($perPage);
+    }
+
+    public function deliveryHistoryForAgent(
+        int $agentId,
+        int $perPage = 15,
+        ?string $from = null,
+        ?string $to = null,
+    ): LengthAwarePaginator {
+        return $this->model->newQuery()
+            ->with(['group', 'items.product.variants', 'items.variant', 'customer', 'payment', 'vendor', 'deliveryAgent'])
+            ->where('delivery_agent_id', $agentId)
+            ->where('order_status', \App\Enums\OrderStatus::Delivered)
+            ->when($from, fn ($q) => $q->whereDate('delivered_at', '>=', $from))
+            ->when($to, fn ($q) => $q->whereDate('delivered_at', '<=', $to))
+            ->orderByDesc('delivered_at')
+            ->orderByDesc('id')
             ->paginate($perPage);
     }
 

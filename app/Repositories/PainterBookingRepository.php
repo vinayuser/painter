@@ -17,7 +17,7 @@ class PainterBookingRepository extends BaseRepository
     public function forCustomer(int $customerId, int $perPage = 15, ?string $filter = null): LengthAwarePaginator
     {
         return $this->baseQuery()
-            ->with(['painter', 'images'])
+            ->with(['painter', 'images', 'rating.customer'])
             ->where('customer_id', $customerId)
             ->when($filter, fn (Builder $q) => $this->applyFilter($q, $filter))
             ->latest()
@@ -27,7 +27,7 @@ class PainterBookingRepository extends BaseRepository
     public function forPainter(int $painterId, int $perPage = 15, ?string $filter = null): LengthAwarePaginator
     {
         return $this->baseQuery()
-            ->with(['customer', 'images'])
+            ->with(['customer', 'images', 'rating.customer'])
             ->where('painter_id', $painterId)
             ->when($filter, fn (Builder $q) => $this->applyFilter($q, $filter))
             ->latest()
@@ -37,7 +37,7 @@ class PainterBookingRepository extends BaseRepository
     public function findWithRelations(int $id): ?PainterBooking
     {
         return $this->baseQuery()
-            ->with(['customer', 'painter', 'images'])
+            ->with(['customer', 'painter', 'images', 'rating.customer'])
             ->find($id);
     }
 

@@ -4,9 +4,12 @@ namespace App\Services;
 
 use App\Enums\BookingImageType;
 use App\Enums\BookingStatus;
+use App\Enums\WorkApprovalStatus;
 use App\Models\PainterBooking;
+use App\Models\PainterRating;
 use App\Repositories\PainterBookingRepository;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -42,29 +45,44 @@ class PainterBookingService
 
     public function uploadBeforeImages(PainterBooking $booking, array $files, ?string $workNotes = null): PainterBooking
     {
-        if (! in_array($booking->status, [BookingStatus::Accepted, BookingStatus::InProgress], true)) {
-            throw new \RuntimeException('Before images can only be uploaded for accepted or in-progress bookings.');
-        }
+        $started = false;
 
-        foreach ($files as $image) {
-            $this->storeImage($booking, $image, BookingImageType::Before);
-        }
+        $booking = DB::transaction(function () use ($booking, $files, $workNotes, &$started) {
+            $locked = PainterBooking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
 
-        $updates = [];
-        if ($booking->status === BookingStatus::Accepted) {
-            $updates['status'] = BookingStatus::InProgress;
-        }
-        if ($workNotes) {
-            $updates['notes'] = trim(($booking->notes ? $booking->notes."\n" : '').'Before work: '.$workNotes);
-        }
+            if ($locked->isWorkSubmitted()) {
+                throw new \RuntimeException('Work has already been submitted and cannot be resubmitted.');
+            }
 
-        if ($updates !== []) {
-            $booking->update($updates);
-        }
+            if (! in_array($locked->status, [BookingStatus::Accepted, BookingStatus::InProgress], true)) {
+                throw new \RuntimeException('Before images can only be uploaded for accepted or in-progress bookings.');
+            }
 
-        $booking = $booking->fresh(['customer', 'painter', 'images']);
+            if ($locked->images()->where('type', BookingImageType::Before)->exists()) {
+                throw new \RuntimeException('Before images have already been uploaded for this booking.');
+            }
 
-        if (($updates['status'] ?? null) === BookingStatus::InProgress) {
+            foreach ($files as $image) {
+                $this->storeImage($locked, $image, BookingImageType::Before);
+            }
+
+            $updates = [];
+            if ($locked->status === BookingStatus::Accepted) {
+                $updates['status'] = BookingStatus::InProgress;
+                $started = true;
+            }
+            if ($workNotes) {
+                $updates['notes'] = trim(($locked->notes ? $locked->notes."\n" : '').'Before work: '.$workNotes);
+            }
+
+            if ($updates !== []) {
+                $locked->update($updates);
+            }
+
+            return $locked->fresh(['customer', 'painter', 'images', 'rating']);
+        });
+
+        if ($started) {
             $this->notifications->bookingStarted($booking);
         }
 
@@ -73,25 +91,41 @@ class PainterBookingService
 
     public function uploadAfterImagesAndComplete(PainterBooking $booking, array $files, ?string $completionNotes = null): PainterBooking
     {
-        if ($booking->status !== BookingStatus::InProgress) {
-            throw new \RuntimeException('After images can only be uploaded when work is in progress.');
-        }
+        $booking = DB::transaction(function () use ($booking, $files, $completionNotes) {
+            $locked = PainterBooking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
 
-        if (! $booking->images()->where('type', BookingImageType::Before)->exists()) {
-            throw new \RuntimeException('Upload before images first.');
-        }
+            if ($locked->isWorkSubmitted() || $locked->images()->where('type', BookingImageType::After)->exists()) {
+                throw new \RuntimeException('Work has already been submitted and cannot be resubmitted.');
+            }
 
-        foreach ($files as $image) {
-            $this->storeImage($booking, $image, BookingImageType::After);
-        }
+            if ($locked->status !== BookingStatus::InProgress) {
+                throw new \RuntimeException('After images can only be uploaded when work is in progress.');
+            }
 
-        $booking->update([
-            'status' => BookingStatus::Completed,
-            'completion_notes' => $completionNotes,
-            'completed_at' => now(),
-        ]);
+            if (! $locked->images()->where('type', BookingImageType::Before)->exists()) {
+                throw new \RuntimeException('Upload before images first.');
+            }
 
-        $booking = $booking->fresh(['customer', 'painter', 'images']);
+            if (empty($files)) {
+                throw new \RuntimeException('At least one after image is required.');
+            }
+
+            foreach ($files as $image) {
+                $this->storeImage($locked, $image, BookingImageType::After);
+            }
+
+            $now = now();
+            $locked->update([
+                'status' => BookingStatus::Completed,
+                'work_approval_status' => WorkApprovalStatus::Pending,
+                'completion_notes' => $completionNotes,
+                'completed_at' => $now,
+                'work_submitted_at' => $now,
+            ]);
+
+            return $locked->fresh(['customer', 'painter', 'images', 'rating']);
+        });
+
         $this->notifications->bookingCompleted($booking);
 
         return $booking;
@@ -103,42 +137,82 @@ class PainterBookingService
         array $afterFiles,
         ?string $completionNotes = null,
     ): PainterBooking {
-        if ($booking->status !== BookingStatus::InProgress) {
-            throw new \RuntimeException('Booking must be in progress to complete work.');
-        }
+        $booking = DB::transaction(function () use ($booking, $beforeFiles, $afterFiles, $completionNotes) {
+            $locked = PainterBooking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
 
-        foreach ($beforeFiles as $image) {
-            $this->storeImage($booking, $image, BookingImageType::Before);
-        }
+            if ($locked->isWorkSubmitted() || $locked->images()->where('type', BookingImageType::After)->exists()) {
+                throw new \RuntimeException('Work has already been submitted and cannot be resubmitted.');
+            }
 
-        if (empty($afterFiles)) {
-            throw new \RuntimeException('At least one after image is required.');
-        }
+            if ($locked->status !== BookingStatus::InProgress) {
+                throw new \RuntimeException('Booking must be in progress to complete work.');
+            }
 
-        foreach ($afterFiles as $image) {
-            $this->storeImage($booking, $image, BookingImageType::After);
-        }
+            if (empty($afterFiles)) {
+                throw new \RuntimeException('At least one after image is required.');
+            }
 
-        $booking->refresh();
+            $hasBefore = ! empty($beforeFiles)
+                || $locked->images()->where('type', BookingImageType::Before)->exists();
 
-        if (! $booking->images()->where('type', BookingImageType::Before)->exists()) {
-            throw new \RuntimeException('At least one before image is required.');
-        }
+            if (! $hasBefore) {
+                throw new \RuntimeException('At least one before image is required.');
+            }
 
-        if (! $booking->images()->where('type', BookingImageType::After)->exists()) {
-            throw new \RuntimeException('At least one after image is required.');
-        }
+            foreach ($beforeFiles as $image) {
+                $this->storeImage($locked, $image, BookingImageType::Before);
+            }
 
-        $booking->update([
-            'status' => BookingStatus::Completed,
-            'completion_notes' => $completionNotes,
-            'completed_at' => now(),
-        ]);
+            foreach ($afterFiles as $image) {
+                $this->storeImage($locked, $image, BookingImageType::After);
+            }
 
-        $booking = $booking->fresh(['customer', 'painter', 'images']);
+            $now = now();
+            $locked->update([
+                'status' => BookingStatus::Completed,
+                'work_approval_status' => WorkApprovalStatus::Pending,
+                'completion_notes' => $completionNotes,
+                'completed_at' => $now,
+                'work_submitted_at' => $now,
+            ]);
+
+            return $locked->fresh(['customer', 'painter', 'images', 'rating']);
+        });
+
         $this->notifications->bookingCompleted($booking);
 
         return $booking;
+    }
+
+    public function rateBooking(
+        PainterBooking $booking,
+        int $customerId,
+        int $rating,
+        ?string $review = null,
+    ): PainterRating {
+        if ($booking->customer_id !== $customerId) {
+            throw new \RuntimeException('You can only rate your own booking.');
+        }
+
+        if (! $booking->painter_id) {
+            throw new \RuntimeException('No painter is assigned to this booking.');
+        }
+
+        if (! $booking->isWorkApproved()) {
+            throw new \RuntimeException('You can only rate work after it is completed and approved by admin.');
+        }
+
+        if ($booking->rating()->exists()) {
+            throw new \RuntimeException('You have already rated this booking.');
+        }
+
+        return PainterRating::create([
+            'booking_id' => $booking->id,
+            'customer_id' => $customerId,
+            'painter_id' => $booking->painter_id,
+            'rating' => $rating,
+            'review' => $review,
+        ]);
     }
     
     protected function storeImage(
